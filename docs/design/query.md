@@ -87,15 +87,16 @@ pub use themelios_solve::Consequences;
 #[non_exhaustive]
 pub struct Bindings { /* yes / no / brave-unknown partitions */ }
 
-// The central input to `answer`/`entails`: a ground query — an atom, a literal, or a conjunction.
-// Construction REFUSES a non-denoting term (arithmetic-with-variable, interval, pool) — the refusal
-// §3.1 describes — so a `Query` that EXISTS denotes: the reads never fail on query *validity*. (On the
-// live `WorldView` they still return `Result<_, Fault>` for engine faults/exhaustion, §2.3; on a
-// `Snapshot` they are infallible.)
-pub struct Query { /* atom | literal | conjunction — a closed set of denoting shapes */ }
+// The central input to `answer`/`entails`: a ground query — a literal, or a conjunction or disjunction
+// of literals (Gelfond–Kahl Def. 2.2.2, errata-corrected; §2.2). Construction REFUSES a non-denoting
+// term (arithmetic-with-variable, interval, pool) — the refusal §3.1 describes — so a `Query` that
+// EXISTS denotes: the reads never fail on query *validity*. (On the live `WorldView` they still return
+// `Result<_, Fault>` for engine faults/exhaustion, §2.3; on a `Snapshot` they are infallible.)
+pub struct Query { /* literal | conjunction | disjunction — a closed set of denoting shapes */ }
 impl Query {
-    pub fn of(atom: Atom) -> Result<Self, NotAQuery>;             // an atom/literal; refuses non-denoting
-    pub fn all(parts: impl IntoIterator<Item = Query>) -> Query;  // conjunction (evaluated per-model, §2.2)
+    pub fn of(atom: Atom) -> Result<Self, NotAQuery>;             // a literal; refuses non-denoting
+    pub fn all(parts: impl IntoIterator<Item = Query>) -> Query;  // conjunction (∧), evaluated per-model §2.2
+    pub fn any(parts: impl IntoIterator<Item = Query>) -> Query;  // disjunction (∨), evaluated per-model §2.2
 }
 
 // A pattern is a signed `Atom` (program.md §11.2); the query tier reuses it directly — no new type.
@@ -109,41 +110,53 @@ the derived readings (`answer`, `bindings`, `entails`); §1.1 is why both are pu
 
 The core question is Gelfond–Kahl's: *is this true, given the program.* Its answer is
 `Answer::{Yes, No, Unknown}`, with **`Unknown` a genuine value, never collapsed into `No`.** There is
-**one** definition of `Answer`, stated here once; the atomic case, the conjunction case, and the
-matching relationship (§3.1) are all *derived* from it, so that "what `No` means" cannot drift across
-the document.
+**one** definition of `Answer`, stated here once; the literal case, the conjunction and disjunction
+cases, and the matching relationship (§3.1) are all *derived* from it, so that "what `No` means" cannot
+drift across the document.
 
-Let a **world view** `W` be a non-empty set of answer sets (§2.3), and let `q` be a ground query — an
-atom, a literal, or a conjunction of them. The **contrary** of a ground atom `a` is its strong
-negation `-a` (and the contrary of `-a` is `a`). Then, evaluating `q` **within each member** of `W`
-and quantifying over the members:
+**themelios adopts the Gelfond–Kahl three-valued query answer as its default — the opinionated stance
+(§1.1).** The definition below is Gelfond & Kahl's *Definition 2.2.2 (Answer to a Query)* **as
+corrected by the authors' published errata**: the uniform per-member reading, which supersedes the
+book's original statement of the conjunctive and disjunctive cases over a *single* cautiously-entailed
+literal. Choosing the Gelfond–Kahl reading as this tier's default is the opinion — not a correction of
+it; the primitives beneath it (`cautious`/`brave`, the `WorldView` and its members, the program tier's
+matching) are exposed so a consumer wanting a different policy — the standard's two-valued cautious
+query (§2.6), a bespoke epistemic reading (§4) — *derives* it rather than forking.
 
-- **`Answer::Yes`** iff `q` is **cautiously entailed** by `W` — every member satisfies `q` (for a
-  conjunction, every member contains every conjunct).
-- **`Answer::No`** iff the **contrary of `q` is cautiously entailed** — every member *strongly
-  refutes* `q` (for a conjunction, every member contains the contrary of at least one conjunct).
+Let a **world view** `W` be a non-empty set of answer sets (§2.3), and let `q` be a ground query — a
+literal, or a conjunction or disjunction of literals. The **contrary** of a ground atom `a` is its
+strong negation `-a` (and the contrary of `-a` is `a`). Evaluate `q` **within each member** of `W`
+under the three-valued reading — a literal is *true* in a member containing it, *false* in one
+containing its contrary, *unknown* otherwise; a conjunction is the weakest (`min`) and a disjunction
+the strongest (`max`) of its parts over `false < unknown < true` — and quantify over the members:
+
+- **`Answer::Yes`** iff `q` is **true in every member**.
+- **`Answer::No`** iff `q` is **false in every member**.
 - **`Answer::Unknown`** otherwise.
 
 The load-bearing subtlety is the boundary between `No` and `Unknown`, and it is where a reader from
-SQL or Prolog goes wrong first: **absence is not falsity.** A conjunct merely *missing* from a member
-is not the same as its contrary being *present*. Worked, on the world view `{ {a}, {b} }` and the
-query `a ∧ b`:
+SQL or Prolog goes wrong first: **absence is not falsity.** A literal merely *missing* from a member is
+not the same as its contrary being *present*. Worked, on the world view `{ {a}, {b} }` and the query
+`a ∧ b`:
 
-- Member `{a}` contains `a`; `b` is *absent*, but `-b` is **not present** — so `{a}` does not contain
-  the contrary of any conjunct, and does not strongly refute `a ∧ b`.
-- Therefore not every member strongly refutes `a ∧ b` → the answer is **`Unknown`**, not `No`.
+- In member `{a}`, `a` is true but `b` is *absent* — `-b` is **not present**, so `b` is *unknown*
+  there, and `a ∧ b` (the `min`) is *unknown*, not false.
+- So `a ∧ b` is not false in every member → the answer is **`Unknown`**, not `No`.
 
-Contrast the world view `{ {sunny, warm, -swim}, {swim, -warm} }` and the query `warm ∧ swim`: the
-first member contains `-swim` (a conjunct's contrary), the second contains `-warm` — every member
-strongly refutes the conjunction, so the answer is a genuine **`No`**. The distinction between these
-two cases is the whole point of the third value; the closed-world assumption is something a program
-states for itself (`-p(X) :- not p(X).`), and ASP does not impose it, which is exactly why the answer
-has three values.
+Contrast `{ {sunny, warm, -swim}, {swim, -warm} }` and `warm ∧ swim`: the first member has `-swim` (so
+`swim` is false there), the second has `-warm` — `warm ∧ swim` is false in *every* member, so the
+answer is a genuine **`No`**. And the errata's own point shows on `{ {a}, {b} }` with the *disjunction*
+`a ∨ b`: `a` is true in the first member and `b` in the second, so `a ∨ b` (the `max`) is **true in
+every member** and the answer is **`Yes`** — though no single disjunct is cautiously entailed. The
+book's pre-errata statement, keyed to one entailed disjunct, would have called this `Unknown`; the
+corrected per-member reading calls it `Yes`. The distinction between these cases is the whole point of
+the third value; the closed-world assumption is something a program states for itself
+(`-p(X) :- not p(X).`), and ASP does not impose it, which is exactly why the answer has three values.
 
-**The insight this preserves.** A conjunction is evaluated *within* each member — the model quantifier
-scopes the whole query — **never over ⋂ or ⋃**, because `brave(a) ∧ brave(b)` does not give
-`brave(a ∧ b)` and `cautious` cannot express a per-model refutation. That is correct and is the
-reason `Answer` is not a projection of the consequence sets.
+**The insight this preserves.** A query is evaluated *within* each member — the model quantifier scopes
+the whole query — **never over ⋂ or ⋃**, because `brave(a) ∧ brave(b)` does not give `brave(a ∧ b)` and
+`cautious` cannot express a per-model refutation. That is correct and is the reason `Answer` is not a
+projection of the consequence sets.
 
 **Signature and cost.**
 
@@ -160,17 +173,21 @@ impl Snapshot {            // the engine-free form — the same reading over mat
 - An **atomic or literal** query is two cautious-membership checks (`q` entailed → `Yes`; contrary
   entailed → `No`; else `Unknown`). Through the native cautious door (§2.4) this is **one solve, no
   enumeration** — cheap.
-- A **conjunction** is model-scoped. `Yes` is still a cautious check (all conjuncts in `⋂`), cheap;
-  but `No` (every member strongly refutes) and the `Unknown` boundary are *not* expressible over
-  `⋂`/`⋃`, so they cost either an enumeration of `W` (linear in `|W|`, which can be exponential) or a
-  solver-side satisfiability check that no member is refutation-free. This asymmetry — atomic answers
-  cheap, conjunctive answers potentially enumeration-bound — is stated because it is exactly the cost
-  surprise a prose contract would hide. The refutation-free satisfiability optimization is a named
+- A **conjunction or disjunction** is model-scoped on the boundary its shape does *not* project. One
+  side is a cheap cautious check: a conjunction is `Yes` iff every conjunct is in `⋂` (all cautiously
+  true), a disjunction is `No` iff every disjunct's contrary is in `⋂` (all cautiously false). The
+  *other* side — a conjunction's `No`, a disjunction's `Yes` — together with the `Unknown` boundary are
+  *not* expressible over `⋂`/`⋃` (they can hold through *different* literals per member, which is the
+  errata's whole point), so they cost either an enumeration of `W` (linear in `|W|`, which can be
+  exponential) or a solver-side satisfiability check that no member escapes the answer. This asymmetry
+  — atomic answers cheap, compound answers potentially enumeration-bound — is stated because it is
+  exactly the cost surprise a prose contract would hide. The satisfiability optimization is a named
   seam, not a v1 promise.
 
 **Laws** (checked as properties, §4): a query and its contrary are never both `Yes`; `answer` is
-never `No` on a query nothing refutes (the absence-is-not-falsity law); on a singleton world view
-`answer` agrees with membership-and-contrary in the one model.
+never `No` on a query nothing refutes (the absence-is-not-falsity law); a disjunction whose members
+each mention some disjunct is `Yes` even when no single disjunct is cautiously entailed (the errata
+law); on a singleton world view `answer` agrees with membership-and-contrary in the one model.
 
 ### 2.3 `WorldView` — non-empty by construction
 
