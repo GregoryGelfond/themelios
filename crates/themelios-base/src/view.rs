@@ -6,10 +6,13 @@ use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use std::fmt;
 
-use crate::diagnostic::{Diagnostic, DiagnosticId, Label, Severity};
-use crate::line::{ColumnEncoding, LineCol, LineIndex, PositionRefusal};
-use crate::source::{Resolution, SourceFacet, SourceId, Sources, Verdict};
-use crate::span::Location;
+use crate::diagnostic::{
+    Applicability, Diagnostic, DiagnosticId, Edit, FitRefusal, Label, Severity, Suggestion,
+};
+use crate::line::{ColumnEncoding, LineCol, LineIndex, OffsetOutOfBounds, PositionRefusal};
+use crate::source::{NotCharBoundary, Resolution, SourceFacet, SourceId, Sources, Verdict};
+use crate::span::{ByteOffset, Location};
+use crate::suggestion::splice;
 
 /// The human rendering: total and deterministic, with zero options —
 /// one canonical output, which is what a reviewable golden corpus
@@ -90,6 +93,14 @@ impl<S: Sources> fmt::Display for Human<'_, S> {
         }
         for help in diagnostic.helps() {
             writeln!(f, "  = help: {help}")?;
+        }
+        for suggestion in diagnostic.suggestions() {
+            render_suggestion(
+                f,
+                suggestion,
+                diagnostic.primary().location.source,
+                self.sources,
+            )?;
         }
         Ok(())
     }
@@ -360,11 +371,40 @@ pub struct EditorDiagnostic {
     /// serialization step, via `Display`.
     pub code: DiagnosticId,
     /// The headline, then notes and helps folded as `note:` and
-    /// `help:` lines — the protocol convention.
+    /// `help:` lines — the protocol convention. A suggestion's message
+    /// is not folded in; it travels as `EditorFix::title`.
     pub message: String,
     /// The secondary labels, linearized in position order — a view
     /// linearizes (base.md §8.4).
     pub related: Vec<EditorRelated>,
+    /// Suggested fixes, in emission order. Empty when the diagnostic
+    /// carries none.
+    pub fixes: Vec<EditorFix>,
+}
+
+/// One suggested fix in the editor payload (base.md §7.2). The
+/// suggestion's message is the title; applicability is typed so the
+/// consumer decides whether to apply it.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct EditorFix {
+    /// The suggestion's message.
+    pub title: String,
+    /// How far a tool may trust the fix.
+    pub applicability: Applicability,
+    /// The edits, in list order.
+    pub edits: Vec<EditorEdit>,
+}
+
+/// One edit in an editor fix: a source, a range, and the replacement
+/// text (base.md §7.2).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct EditorEdit {
+    /// The edit's source.
+    pub source: SourceId,
+    /// The edit's range, in the payload's encoding.
+    pub range: EditorRange,
+    /// The text the range becomes. Empty deletes.
+    pub new_text: String,
 }
 
 /// A protocol range: two zero-based coordinates in the payload's
@@ -406,10 +446,11 @@ pub enum EditorRefusal {
         /// The first missing facet, in name, text, index order.
         missing: SourceFacet,
     },
-    /// A position query failed; `at` is the label whose location was
-    /// being converted, so the caller need not replay the iteration.
+    /// A position query failed; `at` is the location under conversion
+    /// — a label or an edit — so the caller need not replay the
+    /// iteration.
     Position {
-        /// The label under conversion.
+        /// The location under conversion.
         at: Location,
         /// What the line index refused.
         refusal: PositionRefusal,
@@ -482,6 +523,10 @@ pub fn editor(
                 .unwrap_or_else(|| diagnostic.message().to_owned()),
         });
     }
+    let mut fixes = Vec::new();
+    for suggestion in diagnostic.suggestions() {
+        fixes.push(editor_fix(suggestion, sources, encoding)?);
+    }
     Ok(EditorDiagnostic {
         source: primary.location.source,
         range,
@@ -490,7 +535,97 @@ pub fn editor(
         code: diagnostic.id(),
         message,
         related,
+        fixes,
     })
+}
+
+/// One suggestion as an editor fix. `fits` runs first; a refusal
+/// becomes the same `EditorRefusal` a label at that location would
+/// draw, and the message stays out of the payload's folded text
+/// (base.md §7.2).
+fn editor_fix(
+    suggestion: &Suggestion,
+    sources: &impl Sources,
+    encoding: ColumnEncoding,
+) -> Result<EditorFix, EditorRefusal> {
+    if let Err(refusal) = suggestion.fits(sources) {
+        return Err(editor_fit_refusal(suggestion, refusal, sources, encoding));
+    }
+    let mut edits = Vec::new();
+    for edit in suggestion.edits() {
+        let index = resolve_complete(sources, edit.location.source)?;
+        edits.push(EditorEdit {
+            source: edit.location.source,
+            range: range_of(index, edit.location, encoding)?,
+            new_text: edit.replacement.clone(),
+        });
+    }
+    Ok(EditorFix {
+        title: suggestion.message().to_owned(),
+        applicability: suggestion.applicability(),
+        edits,
+    })
+}
+
+/// A suggestion that does not fit, as an editor refusal. Unresolved
+/// text is the catalog's verdict; a span the text rejects is the
+/// position query on that location (base.md §7.2).
+fn editor_fit_refusal(
+    suggestion: &Suggestion,
+    refusal: FitRefusal,
+    sources: &impl Sources,
+    encoding: ColumnEncoding,
+) -> EditorRefusal {
+    match refusal {
+        FitRefusal::UnresolvedSource { source, .. } => match Resolution::of(sources, source)
+            .verdict()
+        {
+            Verdict::Partial(missing) => EditorRefusal::IncompleteSource {
+                id: source,
+                missing,
+            },
+            Verdict::Unknown | Verdict::Complete(_) => EditorRefusal::UnknownSource { id: source },
+        },
+        FitRefusal::OutOfBounds { edit } | FitRefusal::NotCharBoundary { edit } => {
+            let location = suggestion.edits()[edit].location;
+            match resolve_complete(sources, location.source) {
+                Err(refusal) => refusal,
+                Ok(index) => match range_of(index, location, encoding) {
+                    Err(refusal) => refusal,
+                    Ok(_) => EditorRefusal::Position {
+                        at: location,
+                        refusal: text_position_refusal(
+                            sources.text(location.source).unwrap_or(""),
+                            location,
+                        ),
+                    },
+                },
+            }
+        }
+    }
+}
+
+/// The position refusal the text itself would give, when the line
+/// index admits an offset the text does not. A coherent catalog never
+/// reaches this: its index and its text are one source.
+fn text_position_refusal(text: &str, location: Location) -> PositionRefusal {
+    let span = location.span;
+    let start = span.start().get() as usize;
+    let end = span.end().get() as usize;
+    if end > text.len() || start > text.len() {
+        let max = u32::try_from(text.len()).unwrap_or(u32::MAX);
+        PositionRefusal::OutOfBounds(OffsetOutOfBounds {
+            offset: span.end(),
+            max: ByteOffset::new(max),
+        })
+    } else {
+        let offset = if text.is_char_boundary(start) {
+            span.end()
+        } else {
+            span.start()
+        };
+        PositionRefusal::NotCharBoundary(NotCharBoundary { offset })
+    }
 }
 
 /// Resolution under the completeness law: all three facets or a named
@@ -547,6 +682,361 @@ pub fn canonical_order(a: &Diagnostic, b: &Diagnostic) -> Ordering {
         .then_with(|| a.secondary().iter().cmp(b.secondary().iter()))
         .then_with(|| a.notes().cmp(b.notes()))
         .then_with(|| a.helps().cmp(b.helps()))
+        .then_with(|| a.suggestions().cmp(b.suggestions()))
+}
+
+/// One suggestion after the plain helps: its message as a `help:`
+/// line, then the changed lines, or a named placeholder when an edit
+/// does not fit (base.md §7.1). Applicability is not printed.
+fn render_suggestion(
+    f: &mut fmt::Formatter<'_>,
+    suggestion: &Suggestion,
+    primary: SourceId,
+    sources: &impl Sources,
+) -> fmt::Result {
+    writeln!(f, "  = help: {}", suggestion.message())?;
+    match suggestion.fits(sources) {
+        Err(refusal) => {
+            writeln!(f, "  |")?;
+            writeln!(f, "  | {}", fit_placeholder(suggestion, refusal, sources))
+        }
+        Ok(()) => render_diff(f, suggestion, primary, sources),
+    }
+}
+
+/// The inline placeholder for one `FitRefusal`. The words are the
+/// golden corpus's, held apart from the refusal's Display
+/// (base.md §7.1, §8.5).
+fn fit_placeholder(suggestion: &Suggestion, refusal: FitRefusal, sources: &impl Sources) -> String {
+    match refusal {
+        FitRefusal::UnresolvedSource { edit, source } => {
+            format!("<edit {edit}: source {} unresolved>", source.get())
+        }
+        FitRefusal::OutOfBounds { edit } => {
+            let source = suggestion.edits()[edit].location.source;
+            let end = sources.text(source).map_or(0, str::len);
+            format!(
+                "<edit {edit} does not fit source {}: the text ends at byte {end}>",
+                source.get()
+            )
+        }
+        FitRefusal::NotCharBoundary { edit } => {
+            let location = suggestion.edits()[edit].location;
+            let text = sources.text(location.source).unwrap_or("");
+            let start = location.span.start().get() as usize;
+            let offset = if start > text.len() || !text.is_char_boundary(start) {
+                location.span.start().get()
+            } else {
+                location.span.end().get()
+            };
+            format!(
+                "<edit {edit} does not fit source {}: byte {offset} splits a character>",
+                location.source.get()
+            )
+        }
+    }
+}
+
+/// The changed lines of a suggestion that fits. One block per source.
+/// A single source matching the primary has no file header; any other
+/// shape names the file, as the snippet view does (base.md §7.1).
+fn render_diff(
+    f: &mut fmt::Formatter<'_>,
+    suggestion: &Suggestion,
+    primary: SourceId,
+    sources: &impl Sources,
+) -> fmt::Result {
+    let groups = edit_groups(suggestion.edits());
+    let show_header = groups.len() != 1 || groups[0].0 != primary;
+    let mut blocks = Vec::new();
+    for (source, edits) in &groups {
+        match diff_block(*source, edits, sources) {
+            Ok(block) => blocks.push((*source, block)),
+            Err(placeholder) => {
+                writeln!(f, "  |")?;
+                return writeln!(f, "  | {placeholder}");
+            }
+        }
+    }
+    let width = blocks
+        .iter()
+        .flat_map(|(_, lines)| lines.iter().map(|line| line.number))
+        .max()
+        .map_or(1, |number| number.to_string().len());
+    let pad = " ".repeat(width);
+    for (source, lines) in blocks {
+        if lines.is_empty() {
+            continue;
+        }
+        if show_header {
+            writeln!(f, " --> {}", source_display(sources, source))?;
+        }
+        writeln!(f, "{pad} |")?;
+        let mut previous: Option<u32> = None;
+        for line in lines {
+            if let Some(previous) = previous
+                && line.anchor > previous + 1
+            {
+                writeln!(f, "{pad}..")?;
+            }
+            previous = Some(line.anchor);
+            writeln!(f, "{:>width$} {} {}", line.number, line.sign, line.content)?;
+        }
+    }
+    Ok(())
+}
+
+/// One rendered diff row. `anchor` is the old line the row belongs
+/// to, so elision can see a gap; `number` is the printed line.
+struct DiffRow {
+    anchor: u32,
+    number: u32,
+    sign: char,
+    content: String,
+}
+
+/// The rows of one source, or a placeholder when the line index does
+/// not agree with the text `fits` accepted.
+fn diff_block(
+    source: SourceId,
+    edits: &[&Edit],
+    sources: &impl Sources,
+) -> Result<Vec<DiffRow>, String> {
+    let Some(text) = sources.text(source) else {
+        return Err(format!("<edit 0: source {} unresolved>", source.get()));
+    };
+    let Some(index) = sources.line_index(source) else {
+        return Err(format!(
+            "<edit 0 does not fit source {}: the line index is missing>",
+            source.get()
+        ));
+    };
+    let owned: Vec<Edit> = edits.iter().map(|edit| (*edit).clone()).collect();
+    let new_text = splice(text, &owned);
+    let mut hunks: Vec<(u32, u32)> = Vec::new();
+    for edit in edits {
+        let Some((start, end)) = touched_lines(index, text, edit) else {
+            return Err(format!(
+                "<edit 0 does not fit source {}: the line index disagrees with the text>",
+                source.get()
+            ));
+        };
+        if let Some(last) = hunks.last_mut()
+            && start <= last.1.saturating_add(1)
+        {
+            last.1 = last.1.max(end);
+        } else {
+            hunks.push((start, end));
+        }
+    }
+    let mut rows = Vec::new();
+    let mut line_shift: i128 = 0;
+    for (first, last) in hunks {
+        let (hunk, next_shift) = hunk_rows(&Hunk {
+            text,
+            new_text: &new_text,
+            index,
+            edits: &owned,
+            first,
+            last,
+            line_shift,
+            source,
+        })?;
+        rows.extend(hunk);
+        line_shift = next_shift;
+    }
+    Ok(rows)
+}
+
+/// One contiguous line range of a diff, with the texts it reads.
+#[derive(Clone, Copy)]
+struct Hunk<'a> {
+    text: &'a str,
+    new_text: &'a str,
+    index: &'a LineIndex,
+    edits: &'a [Edit],
+    first: u32,
+    last: u32,
+    line_shift: i128,
+    source: SourceId,
+}
+
+/// The changed rows of one contiguous line range, and the line-number
+/// shift the next hunk inherits.
+fn hunk_rows(hunk: &Hunk<'_>) -> Result<(Vec<DiffRow>, i128), String> {
+    let Hunk {
+        text,
+        new_text,
+        index,
+        edits,
+        first,
+        last,
+        line_shift,
+        source,
+    } = *hunk;
+    let start_span = index
+        .line_span(first)
+        .map_err(|_| index_disagrees(source))?;
+    let end_span = index.line_span(last).map_err(|_| index_disagrees(source))?;
+    let old_start = start_span.start().get() as usize;
+    let old_end = end_span.end().get() as usize;
+    let old_window = text
+        .get(old_start..old_end)
+        .ok_or_else(|| index_disagrees(source))?;
+    let new_window = new_text
+        .get(mapped_start(old_start, edits)..mapped_end(old_end, edits))
+        .ok_or_else(|| index_disagrees(source))?;
+    let old_lines: Vec<&str> = old_window.split('\n').collect();
+    let new_lines: Vec<&str> = new_window.split('\n').collect();
+    let mut prefix = 0;
+    while prefix < old_lines.len()
+        && prefix < new_lines.len()
+        && old_lines[prefix] == new_lines[prefix]
+    {
+        prefix += 1;
+    }
+    let mut suffix = 0;
+    while suffix < old_lines.len() - prefix
+        && suffix < new_lines.len() - prefix
+        && old_lines[old_lines.len() - 1 - suffix] == new_lines[new_lines.len() - 1 - suffix]
+    {
+        suffix += 1;
+    }
+    let prefix_lines = u32::try_from(prefix).map_err(|_| index_disagrees(source))?;
+    let old_base = first + 1 + prefix_lines;
+    let new_base =
+        u32::try_from(i128::from(old_base) + line_shift).map_err(|_| index_disagrees(source))?;
+    if new_base == 0 {
+        return Err(index_disagrees(source));
+    }
+    let anchor = first + 1;
+    let mut rows = Vec::new();
+    push_side(&mut rows, &old_lines, prefix, suffix, anchor, old_base, '-');
+    push_side(&mut rows, &new_lines, prefix, suffix, anchor, new_base, '+');
+    let next_shift = line_shift + widened(new_lines.len()) - widened(old_lines.len());
+    Ok((rows, next_shift))
+}
+
+fn push_side(
+    rows: &mut Vec<DiffRow>,
+    lines: &[&str],
+    prefix: usize,
+    suffix: usize,
+    anchor: u32,
+    base: u32,
+    sign: char,
+) {
+    for (offset, content) in lines
+        .iter()
+        .enumerate()
+        .take(lines.len() - suffix)
+        .skip(prefix)
+    {
+        let Some(delta) = u32::try_from(offset - prefix).ok() else {
+            continue;
+        };
+        rows.push(DiffRow {
+            anchor,
+            number: base + delta,
+            sign,
+            content: (*content).to_owned(),
+        });
+    }
+}
+
+fn widened(len: usize) -> i128 {
+    i128::try_from(len).unwrap_or(i128::MAX)
+}
+
+fn index_disagrees(source: SourceId) -> String {
+    format!(
+        "<edit 0 does not fit source {}: the line index disagrees with the text>",
+        source.get()
+    )
+}
+
+/// Consecutive edits of one source, in list order. The list is sorted,
+/// so one pass groups it.
+fn edit_groups(edits: &[Edit]) -> Vec<(SourceId, Vec<&Edit>)> {
+    let mut groups: Vec<(SourceId, Vec<&Edit>)> = Vec::new();
+    for edit in edits {
+        if let Some(last) = groups.last_mut()
+            && last.0 == edit.location.source
+        {
+            last.1.push(edit);
+        } else {
+            groups.push((edit.location.source, vec![edit]));
+        }
+    }
+    groups
+}
+
+/// The lines an edit touches. An empty span touches the line of its
+/// offset. A span whose last byte is a newline also touches the
+/// following line, because deleting that newline joins it.
+fn touched_lines(index: &LineIndex, text: &str, edit: &Edit) -> Option<(u32, u32)> {
+    let span = edit.location.span;
+    let start = index.position(span.start(), HUMAN_COLUMNS).ok()?.line;
+    let mut end = if span.is_empty() {
+        start
+    } else {
+        let last = ByteOffset::new(span.end().get() - 1);
+        index.position(last, HUMAN_COLUMNS).ok()?.line
+    };
+    if !span.is_empty() {
+        let last = span.end().get() as usize - 1;
+        if text.as_bytes().get(last) == Some(&b'\n') {
+            let next = end.saturating_add(1);
+            if next < index.line_count() {
+                end = next;
+            }
+        }
+    }
+    Some((start, end))
+}
+
+/// Where the start of a hunk lands. An insertion exactly at the start
+/// stays inside the hunk, so it does not shift this edge; a deletion
+/// or replacement that ends there is before the hunk and does.
+fn mapped_start(offset: usize, edits: &[Edit]) -> usize {
+    mapped(offset, edits, false)
+}
+
+/// Where the end of a hunk lands. An insertion exactly at the end is
+/// on the last line of the hunk, so this edge moves past it.
+fn mapped_end(offset: usize, edits: &[Edit]) -> usize {
+    mapped(offset, edits, true)
+}
+
+fn mapped(offset: usize, edits: &[Edit], include_insertion_at_offset: bool) -> usize {
+    let Ok(offset) = i128::try_from(offset) else {
+        return 0;
+    };
+    let mut shift: i128 = 0;
+    for edit in edits {
+        let start = i128::from(edit.location.span.start().get());
+        let end = i128::from(edit.location.span.end().get());
+        let insertion_at_edge = start == end && end == offset;
+        let before = end < offset || (end == offset && start < end);
+        if before || (include_insertion_at_offset && insertion_at_edge) {
+            let added = i128::try_from(edit.replacement.len()).unwrap_or(i128::MAX);
+            shift += added - (end - start);
+        }
+    }
+    usize::try_from(offset + shift).unwrap_or(0)
+}
+
+/// The snippet header's display name: the catalog's name, or a
+/// placeholder naming the missing facet (base.md §7.1).
+fn source_display(sources: &impl Sources, source: SourceId) -> String {
+    match sources.name(source) {
+        Some(name) => name.to_owned(),
+        None => format!(
+            "<source {}: missing {}>",
+            source.get(),
+            SourceFacet::Name.word()
+        ),
+    }
 }
 
 #[cfg(test)]
@@ -554,7 +1044,9 @@ mod tests {
     use std::cmp::Ordering;
 
     use super::*;
-    use crate::diagnostic::{Diagnostic, DiagnosticId, Label, Severity};
+    use crate::diagnostic::{
+        Applicability, Diagnostic, DiagnosticId, Edit, Label, Severity, Suggestion,
+    };
     use crate::line::{ColumnEncoding, LineCol, PositionRefusal};
     use crate::source::{NotCharBoundary, SourceFacet, SourceId, SourceSet};
     use crate::span::{ByteOffset, Location, Span};
@@ -1018,5 +1510,70 @@ error[syntax::unexpected-token]: m
         let plain = diagnostic_at(0, 2, Severity::Error, UNEXPECTED);
         let with_note = diagnostic_at(0, 2, Severity::Error, UNEXPECTED).with_note("n".to_owned());
         assert_ne!(canonical_order(&plain, &with_note), Ordering::Equal);
+        let with_fix = plain.clone().with_suggestion(one_edit(0, 0, 1, ""));
+        assert_ne!(canonical_order(&plain, &with_fix), Ordering::Equal);
+    }
+
+    fn one_edit(source: u32, start: u32, end: u32, replacement: &str) -> Suggestion {
+        Suggestion::new(
+            "fix it".to_owned(),
+            vec![Edit {
+                location: Location {
+                    source: SourceId::new(source),
+                    span: Span::new(ByteOffset::new(start), ByteOffset::new(end))
+                        .expect("ordered endpoints"),
+                },
+                replacement: replacement.to_owned(),
+            }],
+            Applicability::MachineApplicable,
+        )
+        .expect("one edit")
+    }
+
+    #[test]
+    fn the_payload_carries_the_fix_apart_from_the_message() {
+        let (catalog, _, diagnostic) = editor_fixture();
+        let diagnostic = diagnostic.with_suggestion(one_edit(0, 15, 20, "s(é)"));
+        let payload = editor(&diagnostic, &catalog, ColumnEncoding::Utf16Units)
+            .expect("a fitting edit yields a fix");
+        assert!(!payload.message.contains("fix it"));
+        assert_eq!(payload.fixes.len(), 1);
+        assert_eq!(payload.fixes[0].title, "fix it");
+        assert_eq!(
+            payload.fixes[0].applicability,
+            Applicability::MachineApplicable
+        );
+        assert_eq!(payload.fixes[0].edits.len(), 1);
+        assert_eq!(payload.fixes[0].edits[0].new_text, "s(é)");
+        assert_eq!(payload.fixes[0].edits[0].source, SourceId::new(0));
+    }
+
+    #[test]
+    fn the_view_refuses_an_edit_the_text_rejects() {
+        let (catalog, _, diagnostic) = editor_fixture();
+        let diagnostic = diagnostic.with_suggestion(one_edit(0, 0, 400, "z"));
+        let refusal =
+            editor(&diagnostic, &catalog, ColumnEncoding::Utf8Bytes).expect_err("past the text");
+        assert!(matches!(
+            refusal,
+            EditorRefusal::Position {
+                refusal: PositionRefusal::OutOfBounds(_),
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn the_view_refuses_an_edit_whose_source_is_unresolved() {
+        let (catalog, _, diagnostic) = editor_fixture();
+        let diagnostic = diagnostic.with_suggestion(one_edit(9, 0, 0, "z"));
+        let refusal =
+            editor(&diagnostic, &catalog, ColumnEncoding::Utf8Bytes).expect_err("no such source");
+        assert_eq!(
+            refusal,
+            EditorRefusal::UnknownSource {
+                id: SourceId::new(9)
+            }
+        );
     }
 }

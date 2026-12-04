@@ -1,0 +1,8 @@
+error[syntax::unexpected-token]: expected `.` after the rule body
+ --> input.lp:1:1
+  |
+1 | aé
+  | ^
+  = help: replace inside é
+  |
+  | <edit 0 does not fit source 0: byte 2 splits a character>

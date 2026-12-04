@@ -1,5 +1,6 @@
 //! The diagnostics model (docs/design/base.md §6): a report about
-//! source, located by construction, with a stable machine identity.
+//! source, located by construction, with a stable machine identity
+//! and, where a fix is known, the suggested fixes that make it.
 //! Solve outcomes, faults, and progress events are not diagnostics —
 //! they have their own models — and an unlocated report is not a
 //! degenerate diagnostic but a different thing.
@@ -8,6 +9,8 @@ use std::collections::BTreeSet;
 use std::fmt;
 
 use crate::span::Location;
+
+pub use crate::suggestion::{Applicability, Edit, FitRefusal, Suggestion, SuggestionRefusal};
 
 /// The stable machine identity of one diagnostic kind: a namespace
 /// (the emitting tier) and a kebab-case name (base.md §6.1). No
@@ -135,6 +138,8 @@ pub struct Diagnostic {
     notes: Vec<String>,
     /// Likewise.
     helps: Vec<String>,
+    /// Suggested fixes, in emission order (base.md §6.6).
+    suggestions: Vec<Suggestion>,
 }
 
 impl Diagnostic {
@@ -157,6 +162,7 @@ impl Diagnostic {
             secondary: BTreeSet::new(),
             notes: Vec::new(),
             helps: Vec::new(),
+            suggestions: Vec::new(),
         })
     }
 
@@ -182,6 +188,15 @@ impl Diagnostic {
     #[must_use]
     pub fn with_help(mut self, help: String) -> Diagnostic {
         self.helps.push(help);
+        self
+    }
+
+    /// Appends one suggested fix, in emission order. A kind that carries
+    /// a suggestion does not also carry a help that says the same thing
+    /// (base.md §6.6). Total; O(1) beyond owned text.
+    #[must_use]
+    pub fn with_suggestion(mut self, suggestion: Suggestion) -> Diagnostic {
+        self.suggestions.push(suggestion);
         self
     }
 
@@ -219,6 +234,11 @@ impl Diagnostic {
     /// The help narrative, in order. Total; O(1).
     pub fn helps(&self) -> &[String] {
         &self.helps
+    }
+
+    /// The suggested fixes, in emission order. Total; O(1).
+    pub fn suggestions(&self) -> &[Suggestion] {
+        &self.suggestions
     }
 }
 
@@ -364,6 +384,35 @@ mod tests {
         assert_eq!(diagnostic.secondary().len(), 1);
         assert_eq!(diagnostic.notes(), ["the statement began here".to_owned()]);
         assert_eq!(diagnostic.helps(), ["add `.`".to_owned()]);
+        assert!(diagnostic.suggestions().is_empty());
+    }
+
+    #[test]
+    fn suggestions_are_a_sequence_in_emission_order() {
+        let edit = Edit {
+            location: label_at(1, 2).location,
+            replacement: String::new(),
+        };
+        let first = Suggestion::new(
+            "remove it".to_owned(),
+            vec![edit.clone()],
+            Applicability::MachineApplicable,
+        )
+        .expect("one edit");
+        let second = Suggestion::new(
+            "write something".to_owned(),
+            vec![Edit {
+                replacement: "x".to_owned(),
+                ..edit
+            }],
+            Applicability::MaybeIncorrect,
+        )
+        .expect("one edit");
+        let diagnostic = demo()
+            .with_suggestion(first.clone())
+            .with_suggestion(second.clone());
+        assert_eq!(diagnostic.suggestions(), [first, second]);
+        assert_ne!(diagnostic, demo());
     }
 
     #[test]

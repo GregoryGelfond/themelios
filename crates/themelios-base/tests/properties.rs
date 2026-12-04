@@ -365,11 +365,13 @@ mod line_conversions {
 
 mod human_totality {
     use proptest::prelude::*;
-    use themelios_base::diagnostic::{Diagnostic, DiagnosticId, Label, Severity};
-    use themelios_base::line::LineIndex;
+    use themelios_base::diagnostic::{
+        Applicability, Diagnostic, DiagnosticId, Edit, Label, Severity, Suggestion,
+    };
+    use themelios_base::line::{ColumnEncoding, LineIndex};
     use themelios_base::source::{SourceId, SourceSet, Sources};
     use themelios_base::span::{ByteOffset, Location, Span};
-    use themelios_base::view::human;
+    use themelios_base::view::{editor, human};
 
     const IDS: [DiagnosticId; 2] = [
         DiagnosticId::new("syntax", "unexpected-token"),
@@ -442,6 +444,11 @@ mod human_totality {
             secondaries in proptest::collection::vec(labels(), 0..4),
             notes in proptest::collection::vec("[a-z ]{0,12}", 0..3),
             helps in proptest::collection::vec("[a-z ]{0,12}", 0..3),
+            applicability_choice in 0usize..3,
+            edits in proptest::collection::vec(
+                (0u32..6, 0u32..40, 0u32..8, "[a-z]{0,4}"),
+                0..3,
+            ),
             mask in proptest::collection::vec(
                 (any::<bool>(), any::<bool>(), any::<bool>()),
                 3,
@@ -475,6 +482,25 @@ mod human_totality {
             for help in helps {
                 diagnostic = diagnostic.with_help(help);
             }
+            let applicability = [
+                Applicability::MachineApplicable,
+                Applicability::MaybeIncorrect,
+                Applicability::HasPlaceholders,
+            ][applicability_choice];
+            let built: Vec<Edit> = edits
+                .into_iter()
+                .map(|(source, start, extra, replacement)| Edit {
+                    location: Location {
+                        source: SourceId::new(source),
+                        span: Span::new(ByteOffset::new(start), ByteOffset::new(start + extra))
+                            .expect("ordered endpoints"),
+                    },
+                    replacement,
+                })
+                .collect();
+            if let Ok(suggestion) = Suggestion::new("fix it".to_owned(), built, applicability) {
+                diagnostic = diagnostic.with_suggestion(suggestion);
+            }
             let rendered = human(&diagnostic, &catalog);
             // Total and never silent: the headline always leads. (Bound
             // first: `prop_assert!` stringifies its condition into the
@@ -483,6 +509,10 @@ mod human_totality {
             let headline = format!("{}[{}]: ", severity, IDS[id_choice]);
             prop_assert!(rendered.starts_with(&headline));
             prop_assert!(rendered.ends_with('\n'));
+            // The editor view refuses or returns; it does not panic,
+            // including when a suggestion does not fit.
+            let _ = editor(&diagnostic, &catalog, ColumnEncoding::Utf8Bytes);
+            let _ = editor(&diagnostic, &catalog, ColumnEncoding::Utf16Units);
         }
     }
 }
@@ -491,7 +521,9 @@ mod canonical_order_law {
     use std::cmp::Ordering;
 
     use proptest::prelude::*;
-    use themelios_base::diagnostic::{Diagnostic, DiagnosticId, Label, Severity};
+    use themelios_base::diagnostic::{
+        Applicability, Diagnostic, DiagnosticId, Edit, Label, Severity, Suggestion,
+    };
     use themelios_base::source::SourceId;
     use themelios_base::span::{ByteOffset, Location, Span};
     use themelios_base::view::canonical_order;
@@ -506,8 +538,9 @@ mod canonical_order_law {
             0usize..2,
             "[ab]{1,2}",
             proptest::collection::vec("[ab]{0,2}", 0..2),
+            any::<bool>(),
         )
-            .prop_map(|(source, start, severity, id, message, notes)| {
+            .prop_map(|(source, start, severity, id, message, notes, with_fix)| {
                 let severity = [Severity::Note, Severity::Warning, Severity::Error][severity];
                 let id = [
                     DiagnosticId::new("syntax", "unexpected-token"),
@@ -529,6 +562,22 @@ mod canonical_order_law {
                 .expect("generated headline is non-empty");
                 for note in notes {
                     diagnostic = diagnostic.with_note(note);
+                }
+                if with_fix {
+                    let suggestion = Suggestion::new(
+                        "fix it".to_owned(),
+                        vec![Edit {
+                            location: Location {
+                                source: SourceId::new(source),
+                                span: Span::new(ByteOffset::new(start), ByteOffset::new(start + 1))
+                                    .expect("ordered endpoints"),
+                            },
+                            replacement: "z".to_owned(),
+                        }],
+                        Applicability::MaybeIncorrect,
+                    )
+                    .expect("one edit");
+                    diagnostic = diagnostic.with_suggestion(suggestion);
                 }
                 diagnostic
             })
@@ -564,6 +613,137 @@ mod canonical_order_law {
                 canonical_order(&a, &a),
                 Ordering::Equal
             );
+        }
+    }
+}
+
+mod suggestion_laws {
+    use proptest::prelude::*;
+    use themelios_base::diagnostic::{
+        Applicability, Edit, FitRefusal, Suggestion, SuggestionRefusal,
+    };
+    use themelios_base::source::{SliceRefusal, Source, SourceId, SourceSet};
+    use themelios_base::span::{ByteOffset, Location, Span};
+
+    fn edit(source: u32, start: u32, end: u32, replacement: String) -> Edit {
+        Edit {
+            location: Location {
+                source: SourceId::new(source),
+                span: Span::new(ByteOffset::new(start), ByteOffset::new(end))
+                    .expect("ordered endpoints"),
+            },
+            replacement,
+        }
+    }
+
+    /// Every pair, not only the adjacent ones: the list is sorted and
+    /// no two edits in one source share a byte.
+    fn naive_admits(edits: &[Edit]) -> bool {
+        for left in 0..edits.len() {
+            for right in (left + 1)..edits.len() {
+                if edits[right].location < edits[left].location {
+                    return false;
+                }
+                let same = edits[left].location.source == edits[right].location.source;
+                let overlaps = edits[left].location.span.end() > edits[right].location.span.start();
+                if same && overlaps {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
+    /// The first adjacent break, the pair `new` names.
+    fn first_adjacent(edits: &[Edit]) -> Result<(), SuggestionRefusal> {
+        for index in 0..edits.len().saturating_sub(1) {
+            if edits[index + 1].location < edits[index].location {
+                return Err(SuggestionRefusal::OutOfOrder {
+                    earlier: index,
+                    later: index + 1,
+                });
+            }
+        }
+        for index in 0..edits.len().saturating_sub(1) {
+            let earlier = &edits[index];
+            let later = &edits[index + 1];
+            if earlier.location.source == later.location.source
+                && earlier.location.span.end() > later.location.span.start()
+            {
+                return Err(SuggestionRefusal::Overlap {
+                    earlier: index,
+                    later: index + 1,
+                });
+            }
+        }
+        Ok(())
+    }
+
+    proptest! {
+        /// `new` accepts exactly the lists a naive all-pairs check
+        /// calls sorted and non-overlapping, and a refusal names the
+        /// first adjacent pair (base.md §6.6, §10).
+        #[test]
+        fn new_agrees_with_a_naive_oracle(
+            raw in proptest::collection::vec(
+                (0u32..3, 0u32..12, 0u32..6, "[a-z]{0,3}"),
+                0..6,
+            ),
+        ) {
+            let edits: Vec<Edit> = raw
+                .into_iter()
+                .map(|(source, start, extra, replacement)| {
+                    edit(source, start, start + extra, replacement)
+                })
+                .collect();
+            let built = Suggestion::new(
+                "fix it".to_owned(),
+                edits.clone(),
+                Applicability::MachineApplicable,
+            );
+            if edits.is_empty() {
+                prop_assert_eq!(built, Err(SuggestionRefusal::NoEdits));
+                return Ok(());
+            }
+            prop_assert_eq!(built.is_ok(), naive_admits(&edits));
+            match (&built, first_adjacent(&edits)) {
+                (Ok(_), Ok(())) => {}
+                (Err(refusal), Err(expected)) => prop_assert_eq!(refusal, &expected),
+                (built, adjacent) => panic!("new {built:?} disagreed with {adjacent:?}"),
+            }
+        }
+
+        /// `fits` and `Source::slice` refuse the same spans (base.md §6.6).
+        #[test]
+        fn fits_agrees_with_slice(text in super::multibyte_text(), start in 0u32..40, extra in 0u32..8) {
+            let Ok(source) = Source::new(SourceId::new(0), text.clone()) else {
+                return Ok(());
+            };
+            let mut catalog = SourceSet::new();
+            catalog.add("t.lp".to_owned(), text).expect("the same text admits");
+            let span = Span::new(ByteOffset::new(start), ByteOffset::new(start + extra))
+                .expect("ordered endpoints");
+            let built = Suggestion::new(
+                "fix it".to_owned(),
+                vec![edit(0, start, start + extra, "z".to_owned())],
+                Applicability::HasPlaceholders,
+            )
+            .expect("one edit");
+            let fit = built.fits(&catalog);
+            let slice = source.slice(span);
+            let agrees = matches!(
+                (&fit, &slice),
+                (Ok(()), Ok(_))
+                    | (
+                        Err(FitRefusal::OutOfBounds { edit: 0 }),
+                        Err(SliceRefusal::OutOfBounds { .. }),
+                    )
+                    | (
+                        Err(FitRefusal::NotCharBoundary { edit: 0 }),
+                        Err(SliceRefusal::NotCharBoundary(_)),
+                    )
+            );
+            prop_assert!(agrees);
         }
     }
 }

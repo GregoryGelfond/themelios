@@ -1,0 +1,9 @@
+error[syntax::unexpected-token]: expected a literal, found `|`
+ --> input.lp:1:6
+  |
+1 | p :- | q.
+  |      ^
+  = help: write `;` here: an empty condition directly before `|` does not parse
+  |
+1 - p :- | q.
+1 + p :- ; q.

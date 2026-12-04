@@ -1,0 +1,5 @@
+error[syntax::unexpected-token]: expected `.` after the rule body
+ --> <source 0: unresolved>
+  = help: insert into a missing file
+  |
+  | <edit 0: source 3 unresolved>

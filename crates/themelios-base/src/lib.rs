@@ -51,4 +51,5 @@ pub mod source;
 pub mod span;
 pub mod line;
 pub mod diagnostic;
+mod suggestion;
 pub mod view;

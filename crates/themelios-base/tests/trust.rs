@@ -18,7 +18,10 @@
 use std::fs;
 use std::path::Path;
 
-use themelios_base::diagnostic::{Diagnostic, DiagnosticId, EmptyMessage, Label, Severity};
+use themelios_base::diagnostic::{
+    Applicability, Diagnostic, DiagnosticId, Edit, EmptyMessage, FitRefusal, Label, Severity,
+    Suggestion, SuggestionRefusal,
+};
 use themelios_base::line::{
     ColumnEncoding, ColumnNotBoundary, ColumnOutOfBounds, LineCol, LineIndex, LineOutOfBounds,
     OffsetOutOfBounds, OffsetRefusal, PositionRefusal,
@@ -28,7 +31,9 @@ use themelios_base::source::{
     SourceSet, SourcesLawViolation, TooLarge,
 };
 use themelios_base::span::{ByteOffset, EndBeforeStart, Location, Span};
-use themelios_base::view::{EditorDiagnostic, EditorRange, EditorRefusal, EditorRelated};
+use themelios_base::view::{
+    EditorDiagnostic, EditorEdit, EditorFix, EditorRange, EditorRefusal, EditorRelated,
+};
 
 fn manifest_dir() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -173,6 +178,11 @@ fn every_public_type_is_plain_data() {
     plain_data::<Label>();
     plain_data::<Diagnostic>();
     plain_data::<EmptyMessage>();
+    plain_data::<Applicability>();
+    plain_data::<Edit>();
+    plain_data::<Suggestion>();
+    plain_data::<SuggestionRefusal>();
+    plain_data::<FitRefusal>();
     plain_data::<SourceId>();
     plain_data::<Source>();
     plain_data::<TooLarge>();
@@ -197,6 +207,8 @@ fn every_public_type_is_plain_data() {
     plain_data::<OffsetRefusal>();
     plain_data::<LineIndex>();
     plain_data::<EditorDiagnostic>();
+    plain_data::<EditorFix>();
+    plain_data::<EditorEdit>();
     plain_data::<EditorRange>();
     plain_data::<EditorRelated>();
     plain_data::<EditorRefusal>();

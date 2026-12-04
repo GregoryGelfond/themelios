@@ -1,0 +1,12 @@
+error[syntax::unexpected-token]: expected `.` after the rule body
+ --> input.lp:1:1
+  |
+1 | a
+  | ^
+  = help: rewrite the ends
+  |
+1 - a
+1 + A
+ ..
+3 - c
+3 + C

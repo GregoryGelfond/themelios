@@ -629,8 +629,9 @@ pub struct Diagnostic {
        message:   String,              // the headline; never empty
        primary:   Label,
        secondary: BTreeSet<Label>,     // a set, mathematically
-       notes:     Vec<String>,         // a narrative, in order
-       helps:     Vec<String>,         // likewise
+       notes:       Vec<String>,         // a narrative, in order
+       helps:       Vec<String>,         // likewise
+       suggestions: Vec<Suggestion>,     // likewise, emission order
     */
 }
 
@@ -652,6 +653,7 @@ impl Diagnostic {
     pub fn with_secondary(self, label: Label) -> Diagnostic;
     pub fn with_note(self, note: String) -> Diagnostic;
     pub fn with_help(self, help: String) -> Diagnostic;
+    pub fn with_suggestion(self, suggestion: Suggestion) -> Diagnostic;
 
     pub fn id(&self) -> DiagnosticId;
     pub fn severity(&self) -> Severity;
@@ -660,6 +662,7 @@ impl Diagnostic {
     pub fn secondary(&self) -> &BTreeSet<Label>;
     pub fn notes(&self) -> &[String];
     pub fn helps(&self) -> &[String];
+    pub fn suggestions(&self) -> &[Suggestion];
 }
 ```
 
@@ -709,6 +712,71 @@ borrows and declares a semantic relationship — *this value is a
 diagnostic in tier-typed form*. One method, no provided machinery: a
 contract, not a framework.
 
+### 6.6 Suggested fixes
+
+A suggestion is one fix: a non-empty message, a non-empty list of
+edits, and how far a tool may trust it. A producer gives one piece of
+advice once: a kind that carries a suggestion does not also carry a
+help that says the same thing. The types are re-exported from
+`diagnostic`, beside the model they attach to.
+
+```rust
+pub enum Applicability { MachineApplicable, MaybeIncorrect, HasPlaceholders }
+
+pub struct Edit { pub location: Location, pub replacement: String }
+
+pub enum SuggestionRefusal {
+    EmptyMessage,
+    NoEdits,
+    OutOfOrder { earlier: usize, later: usize },
+    Overlap { earlier: usize, later: usize },
+}
+
+pub enum FitRefusal {
+    UnresolvedSource { edit: usize, source: SourceId },
+    OutOfBounds { edit: usize },
+    NotCharBoundary { edit: usize },
+}
+
+pub struct Suggestion { /* message, edits, applicability: private */ }
+
+impl Suggestion {
+    pub fn new(message: String, edits: Vec<Edit>, applicability: Applicability)
+        -> Result<Suggestion, SuggestionRefusal>;
+    pub fn message(&self) -> &str;
+    pub fn edits(&self) -> &[Edit];
+    pub fn applicability(&self) -> Applicability;
+    pub fn fits(&self, sources: &impl Sources) -> Result<(), FitRefusal>;
+}
+```
+
+`Edit` is plain data: an empty span inserts, an empty replacement
+deletes, and any pair is a valid value. `Applicability` is closed and
+has no `Unspecified` — a level nothing states is not a level.
+`MachineApplicable` means applying the fix is correct and a tool may
+apply it unasked; `MaybeIncorrect` is offered and never applied
+unasked; `HasPlaceholders` shows its replacement text as it stands.
+That mapping is the consumer's step. Applicability is not printed and
+does not implement `Display`.
+
+`Suggestion::new` refuses, in order, an empty message, an empty edit
+list, then the first adjacent pair out of order, then the first
+adjacent pair that overlaps. It does not sort or merge. Order is
+`Location`'s: source, then span. Equal locations are in order. Edits
+that touch (`earlier.end == later.start`) are admitted, and so are
+several insertions at one offset; those apply in list order. Overlap
+is one source and `earlier.end > later.start`. Distinct sources do not
+overlap. The adjacent check is enough: a sorted list's non-adjacent
+overlap is also an adjacent one, so the check is O(edits). The refusal
+names that first adjacent pair.
+
+`fits` checks each edit in order and names the first that fails:
+unresolved text, then a span past the text, then an endpoint inside a
+character — the same order and the same boundary rules as
+`Source::slice`. Applying the edits is the view's concern. It splices
+from the end, so earlier offsets stay valid, and insertions at one
+offset land in list order.
+
 ## 7. Views
 
 Views are derivations over the model (spec §1.5): pure
@@ -732,7 +800,12 @@ snippet block per source touched, its window covering the labeled lines;
 a gutter with one-based line numbers (the sole one-based surface in the
 crate, stated as presentation); caret underlining for the primary label,
 secondary underlines with their messages, labels in position order; then
-notes, then helps. Exact layout mechanics are implementation, held
+notes, then helps, then each suggestion as a `help:` line of its
+message followed by the changed lines (`-` removed, `+` replacement).
+Applicability is not printed. A single source matching the primary has
+no extra file header; any other shape names the file the way a snippet
+does, and `..` elides between non-adjacent hunks. Exact layout
+mechanics are implementation, held
 reviewable by the golden corpus (§10) — the same instrument spec §6.6
 names for message quality.
 
@@ -811,7 +884,12 @@ question the caller can fix. A message-less secondary label contributes
 the diagnostic's headline as its related message — the location still
 ships; nothing is dropped silently. The severity stays this crate's typed
 `Severity`; the JSON layer's mapping (`Note` to the protocol's
-information class) is the consumer's documented step.
+information class) is the consumer's documented step. Each suggestion
+that fits becomes an `EditorFix` — title, applicability, edits as
+ranges — and its message is not folded into the payload's message. A
+suggestion that does not fit refuses with the same `EditorRefusal` a
+label at that location would: unresolved text is `UnknownSource` or
+`IncompleteSource`, and a span the text rejects is `Position`.
 
 **A typed intermediate shape, deliberately — the argument.** Every other
 result in this crate is the model or a rendering of it; `EditorDiagnostic`
@@ -840,7 +918,8 @@ for in-process consumers that act on tier-specific structure.
 ```rust
 /// One deterministic order for batches: source, then primary span, then
 /// severity (worst first), then identity, then full structural
-/// comparison as the final tiebreak.
+/// comparison — message, labels, notes, helps, suggestions — as the
+/// final tiebreak.
 pub fn canonical_order(a: &Diagnostic, b: &Diagnostic) -> Ordering;
 ```
 
@@ -890,7 +969,7 @@ by-value chaining, so even building reads as declaring.
 
 When the modeled object is mathematically a set, the type is a set
 (`Diagnostic::secondary`); a sequence appears only where order is meaning
-(`notes`, `helps` — narrative); a map where the object is a keyed lookup
+(`notes`, `helps`, `suggestions` — narrative and emission order); a map where the object is a keyed lookup
 (`SourceSet`). Models hold the mathematical shape; *views linearize*,
 and the linearization order is the view's stated derivation
 (`EditorDiagnostic::related`, `canonical_order`). This is spec §7.1's
@@ -902,7 +981,8 @@ standing rule.
 Stated because the fluent-Rust audience's priors sit exactly here (spec
 §1.3): every refusal type — `TooLarge`, `InvalidUtf8`,
 `FromBytesRefusal`, `SliceRefusal`, `EndBeforeStart`, the line-index
-condition structs and their two enums, `EmptyMessage`, `EditorRefusal` —
+condition structs and their two enums, `EmptyMessage`, `SuggestionRefusal`,
+`FitRefusal`, `EditorRefusal` —
 implements `Display` (the refusal's question-the-caller-can-fix, in
 words) and `std::error::Error` (std only; hosts `?`-compose these
 through their own error stacks). `DiagnosticId` and `Severity` implement
@@ -932,7 +1012,9 @@ signatures, which is the point.
 | `LineIndex::offset` | `OffsetRefusal` (`LineOutOfBounds` \| `ColumnOutOfBounds` \| `ColumnNotBoundary`) | O(log) |
 | `LineIndex::line_span` | `LineOutOfBounds` | O(1) |
 | `Diagnostic::new` | `EmptyMessage` | O(1) |
-| `view::editor` | `EditorRefusal` (`UnknownSource` \| `IncompleteSource` \| `Position`, locus carried) | O(labels · log) |
+| `Suggestion::new` | `SuggestionRefusal` (`EmptyMessage` \| `NoEdits` \| `OutOfOrder` \| `Overlap`) | O(edits) |
+| `Suggestion::fits` | `FitRefusal` (`UnresolvedSource` \| `OutOfBounds` \| `NotCharBoundary`) | O(edits) |
+| `view::editor` | `EditorRefusal` (`UnknownSource` \| `IncompleteSource` \| `Position`, locus carried) | O((labels + edits) · log) |
 | `SourceSet::add` | `TooLarge` | O(n) |
 | `Sources::{name, text, line_index}` | `None` on unknown id | O(1)* |
 
@@ -964,8 +1046,14 @@ tier's landing.
   and refuses exactly when the standard library's validator does;
   `view::human` total on arbitrary well-formed diagnostics over
   arbitrary catalogs — unresolvable ids, incomplete resolutions, and
-  span/text mismatches included; `canonical_order` a total order
-  (antisymmetric, transitive, total).
+  span/text mismatches included, suggestions included, fitting or not;
+  `view::editor` returns or refuses and does not panic on the same
+  space; `canonical_order` a total order (antisymmetric, transitive,
+  total), suggestions included in the structural tiebreak;
+  `Suggestion::new` accepts exactly the lists a naive all-pairs check
+  calls sorted and non-overlapping, and a refusal names the first
+  adjacent pair; `fits` agrees with `Source::slice`; splicing from the
+  end agrees with applying each edit from the front.
 - **The `Sources` law checker, checked:** `check_sources_laws` (§3.4)
   passes `SourceSet` by construction and fails deliberately incoherent
   and incomplete catalogs — the instrument for the one seam every host
@@ -974,7 +1062,10 @@ tier's landing.
 - **Golden snapshots:** the human renderer's seed corpus — single span;
   multiple spans on one line; a multi-line span; a cross-source
   secondary; notes and helps; the unresolvable-source, missing-facet,
-  and span/text-mismatch placeholders; the embedded-snippet frame —
+  and span/text-mismatch placeholders; a suggestion of each
+  applicability, two insertions at one offset, two sources, elided
+  hunks, and one placeholder per `FitRefusal`; the embedded-snippet
+  frame —
   reviewed against the rust-analyzer bar. This corpus is the foundation
   the *diagnostics-quality* witness builds on at stage 2.
 - **Scaling shapes (criterion):** `LineIndex::of` linear in text;
@@ -1009,9 +1100,11 @@ consumers, not gaps:
   what the golden corpus reviews.
 - **Interning:** no client below the syntax tier; decided there, not
   here.
-- **Incremental text edits** (ropes, edit application): spec §7.8
+- **Incremental text edits** (ropes, a persistent edit log): spec §7.8
   defers incremental machinery; a changed text is a new
-  `Source`, and cheap total reparse is the supported path.
+  `Source`, and cheap total reparse is the supported path. A
+  diagnostic's suggested fix (§6.6) is one replacement a consumer
+  applies to text, not that machinery.
 - **Expansion-chain provenance** (a source embedded in a source, as
   model data): the host's re-basing arithmetic covers the embedded case
   (§3.3); compiler-scale expansion chains have no v1 consumer.

@@ -1,0 +1,14 @@
+error[syntax::unexpected-token]: expected `.` after the rule body
+ --> input.lp:1:1
+  |
+1 | p(a).
+  | ^
+  = help: rename both atoms
+ --> input.lp
+  |
+1 - p(a).
+1 + r(a).
+ --> defs.lp
+  |
+1 - q(b).
+1 + s(b).

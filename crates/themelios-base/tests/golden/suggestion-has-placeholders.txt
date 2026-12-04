@@ -1,0 +1,9 @@
+error[syntax::unexpected-end-of-input]: expected `[`, found end of input
+ --> input.lp:2:1
+  |
+2 | 
+  | ^ the annotation is missing
+  = help: `#heuristic` takes its bracket after the dot: `[weight@priority, modifier]`
+  |
+2 - 
+2 + [weight@priority, modifier]

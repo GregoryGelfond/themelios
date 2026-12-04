@@ -1,0 +1,9 @@
+error[syntax::unexpected-token]: expected `.` after the rule body
+ --> input.lp:1:1
+  |
+1 | xy
+  | ^
+  = help: insert both, in list order
+  |
+1 - xy
+1 + xABy
