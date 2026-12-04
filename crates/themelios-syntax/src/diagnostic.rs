@@ -10,7 +10,7 @@ use std::fmt;
 use themelios_base::diagnostic::{
     Applicability, Diagnostic, DiagnosticId, Edit, Label, Severity, Suggestion, ToDiagnostic,
 };
-use themelios_base::span::{ByteOffset, Location};
+use themelios_base::span::{ByteOffset, Location, Span};
 
 use crate::dialect::Dialect;
 use crate::tree::SyntaxKind;
@@ -278,12 +278,16 @@ pub enum SourceBreach {
 
 /// The characteristic mistakes the parser recognizes at an unexpected
 /// token — each a shape the grammar or the corpus names, each carrying
-/// one help text at lowering. Closed; a mistake is admitted here when a
-/// golden case shows a reader needs it.
+/// one piece of advice at lowering. Closed; a mistake is admitted here
+/// when a golden case shows a reader needs it.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum KnownMistake {
     /// `f(a,)` — no trailing comma in an argument list (grammar §5.1).
-    TrailingCommaInArguments,
+    /// `comma` is the comma to delete.
+    TrailingCommaInArguments {
+        /// The comma.
+        comma: Location,
+    },
     /// A `?` ending the input under the clingo dialect — the ASP-Core-2
     /// query mark (grammar §6.1).
     QueryMarkNeedsAspCore2,
@@ -598,21 +602,36 @@ impl SyntaxErrorKind {
         }
     }
 
-    /// The helps the kind derives: one per mistake.
+    /// The helps the kind derives. A mistake whose advice is a
+    /// suggestion does not also carry the same words as a help.
     fn helps(&self) -> Vec<String> {
-        let mistake = match self {
+        match self.mistake() {
+            Some(
+                mistake @ (KnownMistake::QueryMarkNeedsAspCore2 | KnownMistake::LeadingZeroNumeral),
+            ) => vec![help_text(mistake)],
+            Some(mistake @ KnownMistake::TrailingCommaInArguments { comma })
+                if comma.span.is_empty() =>
+            {
+                vec![help_text(mistake)]
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// The mistake on an unexpected token or the end of input.
+    fn mistake(&self) -> Option<KnownMistake> {
+        match self {
             SyntaxErrorKind::UnexpectedToken { mistake, .. }
             | SyntaxErrorKind::UnexpectedEndOfInput { mistake, .. } => *mistake,
             _ => None,
-        };
-        mistake.map(help_text).into_iter().collect()
+        }
     }
 }
 
 /// The help a mistake carries.
 fn help_text(mistake: KnownMistake) -> String {
     match mistake {
-        KnownMistake::TrailingCommaInArguments => {
+        KnownMistake::TrailingCommaInArguments { .. } => {
             "remove the trailing comma: an argument list takes no trailing comma".to_owned()
         }
         KnownMistake::QueryMarkNeedsAspCore2 => {
@@ -817,19 +836,63 @@ impl SyntaxErrorKind {
     /// refusal emits the diagnostic without a suggestion rather than
     /// panicking (base.md §6.6).
     fn suggestion(&self, primary: Location) -> Option<Suggestion> {
-        let replacement = match self {
-            SyntaxErrorKind::NonCanonicalSpelling {
-                spelling: Synonym::DoubleEquals,
-            } => "=",
-            _ => return None,
+        if let SyntaxErrorKind::NonCanonicalSpelling {
+            spelling: Synonym::DoubleEquals,
+        } = self
+        {
+            return Suggestion::new(
+                "write `=`".to_owned(),
+                vec![Edit {
+                    location: primary,
+                    replacement: "=".to_owned(),
+                }],
+                Applicability::MachineApplicable,
+            )
+            .ok();
+        }
+        let (message, location, replacement, applicability) = match self.mistake()? {
+            // An empty comma span is the parser's refusal: the comma is
+            // not a single safe deletion (`f(a,,)`). The help carries the
+            // words, and no edit is offered.
+            KnownMistake::TrailingCommaInArguments { comma } if comma.span.is_empty() => {
+                return None;
+            }
+            KnownMistake::TrailingCommaInArguments { comma } => (
+                help_text(KnownMistake::TrailingCommaInArguments { comma }),
+                comma,
+                String::new(),
+                Applicability::MachineApplicable,
+            ),
+            KnownMistake::EmptyConditionBeforePipe => (
+                help_text(KnownMistake::EmptyConditionBeforePipe),
+                primary,
+                ";".to_owned(),
+                Applicability::MaybeIncorrect,
+            ),
+            KnownMistake::EmptyConditionBeforeComma => (
+                help_text(KnownMistake::EmptyConditionBeforeComma),
+                primary,
+                ";".to_owned(),
+                Applicability::MaybeIncorrect,
+            ),
+            KnownMistake::HeuristicNeedsAnnotation => (
+                help_text(KnownMistake::HeuristicNeedsAnnotation),
+                Location {
+                    source: primary.source,
+                    span: Span::empty(primary.span.start()),
+                },
+                "[weight@priority, modifier]".to_owned(),
+                Applicability::HasPlaceholders,
+            ),
+            KnownMistake::QueryMarkNeedsAspCore2 | KnownMistake::LeadingZeroNumeral => return None,
         };
         Suggestion::new(
-            "write `=`".to_owned(),
+            message,
             vec![Edit {
-                location: primary,
-                replacement: replacement.to_owned(),
+                location,
+                replacement,
             }],
-            Applicability::MachineApplicable,
+            applicability,
         )
         .ok()
     }
@@ -841,6 +904,7 @@ mod tests {
     use std::fs;
     use std::path::PathBuf;
 
+    use themelios_base::diagnostic::Applicability;
     use themelios_base::source::{SourceId, SourceSet};
     use themelios_base::span::Span;
     use themelios_base::view::human;
@@ -1026,18 +1090,43 @@ mod tests {
     }
 
     #[test]
-    fn a_known_mistake_lowers_to_a_help() {
+    fn a_trailing_comma_lowers_to_a_deletion() {
+        let comma = at(2, 3);
         let error = SyntaxError::new(
             SyntaxErrorKind::UnexpectedToken {
                 expected: expected(&[Expected::Class(SyntaxClass::Term)]),
                 found: SyntaxKind::R_PAREN,
-                mistake: Some(KnownMistake::TrailingCommaInArguments),
+                mistake: Some(KnownMistake::TrailingCommaInArguments { comma }),
             },
             at(3, 4),
         );
         let lowered = error.to_diagnostic();
-        assert_eq!(lowered.helps().len(), 1);
-        assert!(lowered.helps()[0].contains("trailing comma"));
+        assert!(lowered.helps().is_empty());
+        let suggestion = &lowered.suggestions()[0];
+        assert_eq!(suggestion.applicability(), Applicability::MachineApplicable);
+        assert_eq!(suggestion.edits()[0].location, comma);
+        assert_eq!(suggestion.edits()[0].replacement, "");
+        assert!(suggestion.message().contains("trailing comma"));
+    }
+
+    #[test]
+    fn a_query_mark_and_a_leading_zero_stay_helps() {
+        for mistake in [
+            KnownMistake::QueryMarkNeedsAspCore2,
+            KnownMistake::LeadingZeroNumeral,
+        ] {
+            let error = SyntaxError::new(
+                SyntaxErrorKind::UnexpectedToken {
+                    expected: expected(&[Expected::Class(SyntaxClass::Term)]),
+                    found: SyntaxKind::QUESTION,
+                    mistake: Some(mistake),
+                },
+                at(3, 4),
+            );
+            let lowered = error.to_diagnostic();
+            assert_eq!(lowered.helps().len(), 1, "{mistake:?}");
+            assert!(lowered.suggestions().is_empty(), "{mistake:?}");
+        }
     }
 
     #[test]

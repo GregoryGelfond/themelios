@@ -4,4 +4,7 @@ error[syntax::unexpected-token]: expected a condition, found `,`
 1 | p(X) : , q(X).
   |        ^
   = help: write `;` here: a `,` continues the condition, so an empty condition before it is missing its first literal
+  |
+1 - p(X) : , q(X).
+1 + p(X) : ; q(X).
 

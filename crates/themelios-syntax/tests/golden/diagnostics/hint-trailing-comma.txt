@@ -4,4 +4,7 @@ error[syntax::unexpected-token]: expected a term, found `)`
 1 | p(a, b,).
   |        ^
   = help: remove the trailing comma: an argument list takes no trailing comma
+  |
+1 - p(a, b,).
+1 + p(a, b).
 

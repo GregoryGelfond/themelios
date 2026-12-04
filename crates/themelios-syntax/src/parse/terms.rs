@@ -129,6 +129,8 @@ pub(super) struct Frame {
     tuple_terms: u32,
     /// The last token consumed in this frame was a `,`.
     after_comma: bool,
+    /// The comma that set `after_comma`, when one did.
+    comma: Option<(u32, u32)>,
     /// A `THEORY_OPTERM` is open in this frame — the theory family's
     /// operand slot: an opterm per element, per set or list member, per
     /// tuple member, per function argument.
@@ -150,6 +152,7 @@ impl Frame {
             tuple_open: false,
             tuple_terms: 0,
             after_comma: false,
+            comma: None,
             opterm_open: false,
             wrapper,
             opener,
@@ -350,6 +353,7 @@ impl<S: TokenSource> Parser<'_, S> {
     /// operand being one operand for the level.
     fn begin_operand(&mut self, frame: &mut Frame) -> Checkpoint {
         frame.after_comma = false;
+        frame.comma = None;
         if frame.tuple_open {
             frame.tuple_terms += 1;
         }
@@ -437,6 +441,22 @@ impl<S: TokenSource> Parser<'_, S> {
         next
     }
 
+    /// Consume the `,` and record it as the frame's trailing comma.
+    /// The span covers the comma only when deleting it is the repair —
+    /// a term before it and `)` next. `f(a,,)` stores an empty span: one
+    /// deletion is not enough, so lowering offers no edit.
+    fn note_comma(&mut self, frame: &mut Frame) {
+        let start = self.peek_start();
+        let end = start + self.peek_len();
+        let preceded_by_term = !frame.after_comma;
+        self.bump();
+        let repairs = frame.shape == Shape::Arguments
+            && preceded_by_term
+            && self.peek() == SyntaxKind::R_PAREN;
+        frame.after_comma = true;
+        frame.comma = Some((start, if repairs { end } else { start }));
+    }
+
     /// The tuple after an opener or a pooling `;`: empty — placed
     /// immediately after that token, holding no trivia — when the closer
     /// or the next `;` follows; open otherwise (docs/design/syntax.md
@@ -444,6 +464,7 @@ impl<S: TokenSource> Parser<'_, S> {
     fn tuple_start(&mut self, frame: &mut Frame) -> Next {
         frame.tuple_terms = 0;
         frame.after_comma = false;
+        frame.comma = None;
         // A fresh tuple holds no operand yet: an operator before its first
         // operand has nothing to bind, and the last tuple's operand
         // checkpoint (now inside a finished node) must not leak into this
@@ -621,8 +642,7 @@ impl<S: TokenSource> Parser<'_, S> {
                 if frames[top].shape == Shape::Pool && frames[top].tuple_terms == 0 =>
             {
                 // `(,)`: the tuple's trailing comma with no terms before it.
-                self.bump();
-                frames[top].after_comma = true;
+                self.note_comma(&mut frames[top]);
                 Next::Operator
             }
             // A lexical `ERROR` token (a malformed string, unexpected
@@ -648,7 +668,11 @@ impl<S: TokenSource> Parser<'_, S> {
                     && frame.shape == Shape::Arguments
                     && frame.after_comma
                 {
-                    Some(KnownMistake::TrailingCommaInArguments)
+                    frame
+                        .comma
+                        .map(|(start, end)| KnownMistake::TrailingCommaInArguments {
+                            comma: self.location(start, end),
+                        })
                 } else {
                     None
                 };
@@ -731,8 +755,7 @@ impl<S: TokenSource> Parser<'_, S> {
                 SyntaxKind::COMMA => {
                     let frame = &mut frames[top];
                     self.close_levels_tighter_than(frame, None);
-                    self.bump();
-                    frame.after_comma = true;
+                    self.note_comma(frame);
                     if frame.shape == Shape::Pool
                         && matches!(self.peek(), SyntaxKind::R_PAREN | SyntaxKind::SEMICOLON)
                     {
@@ -1202,7 +1225,7 @@ mod tests {
             &kinds[0],
             SyntaxErrorKind::UnexpectedToken {
                 found: SyntaxKind::R_PAREN,
-                mistake: Some(KnownMistake::TrailingCommaInArguments),
+                mistake: Some(KnownMistake::TrailingCommaInArguments { .. }),
                 ..
             }
         ));

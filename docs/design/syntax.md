@@ -1406,12 +1406,13 @@ pub enum SourceBreach {
 
 /// The characteristic mistakes the parser recognizes at an unexpected
 /// token — each a shape the grammar or the corpus names, each carrying
-/// one help text at lowering (§7.3). Closed; a known mistake is admitted
+/// one piece of advice at lowering (§7.3). Closed; a known mistake is admitted
 /// here when a golden case shows a reader needs it.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum KnownMistake {
     /// `f(a,)` — no trailing comma in an argument list (grammar §5.1).
-    TrailingCommaInArguments,
+    /// `comma` is the comma the suggestion deletes.
+    TrailingCommaInArguments { comma: Location },
     /// A `?` ending the input under the clingo dialect — the ASP-Core-2
     /// query mark (grammar §6.1).
     QueryMarkNeedsAspCore2,
@@ -1481,12 +1482,15 @@ stable, and renaming is a visible breaking change. Fourteen identities
 serve the whole roster because richness lives in the typed payload and
 in the derived helps, not in the identity: `unexpected-token` is one
 identity whether the expected set holds a dot or a whole class, and a
-characteristic mistake earns a typed `KnownMistake` and its *help* on the
-same identity — a trailing comma in an argument list, a `?` at the end of a
-clingo-dialect input, a numeral with a leading zero, an empty-conditioned
-head element before `|` (grammar §5.5's stated hole, with the help
-"write `;` here") — not a new name. The known mistake is on the value, not
-inferred at rendering, so the view derives and never decides. The hint
+characteristic mistake earns a typed `KnownMistake` and one piece of
+advice on the same identity — not a new name. A trailing comma lowers to
+a machine-applicable deletion of that comma; an empty condition before
+`|` or `,` lowers to a maybe-incorrect replacement with `;`; a
+`#heuristic` missing its bracket lowers to a placeholder insertion of
+`[weight@priority, modifier]`. A `?` at the end of a clingo-dialect input
+and a numeral with a leading zero stay plain helps. The known mistake is
+on the value, not inferred at rendering, so the view derives and never
+decides. The hint
 `non-canonical-spelling` is the one identity of severity hint: its
 payload is `Synonym`, and v1 fires on `==` in an error-free statement,
 with one machine-applicable suggestion that writes `=`. Later synonyms
@@ -1498,7 +1502,8 @@ trigger.
 `ToDiagnostic` produces base's `Diagnostic` with the identity, the
 severity, a headline, the primary label, the related loci as secondary
 labels with their text derived from the locus, and the notes and helps
-the kind derives. The headline, the secondary texts, and the helps are
+the kind derives, and the suggestions a known mistake or a spelling hint
+carries. The headline, the secondary texts, and the helps are
 derived text — a pure function of the kind, the loci, and the payload,
 naming tokens in backticks and classes in words, at the rust-analyzer
 bar (spec §2 item 9) — and their quality is a reviewed artifact, not an

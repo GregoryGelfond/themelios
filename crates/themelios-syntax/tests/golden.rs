@@ -13,12 +13,13 @@ use std::fmt::Write;
 use std::fs;
 use std::path::PathBuf;
 
-use themelios_base::diagnostic::ToDiagnostic;
+use themelios_base::diagnostic::{Applicability, ToDiagnostic};
 use themelios_base::line::PositionRefusal;
 use themelios_base::source::{Source, SourceId, SourceSet};
 use themelios_base::span::ByteOffset;
 use themelios_base::view::human;
 use themelios_syntax::ast::AstToken;
+use themelios_syntax::diagnostic::{KnownMistake, SyntaxErrorKind};
 use themelios_syntax::dialect::Dialect;
 use themelios_syntax::parse::{NestingLimit, parse, parse_program};
 use themelios_syntax::token::{LexMode, Token, TokenSource};
@@ -216,6 +217,91 @@ fn known_mistake_trailing_comma_in_arguments() {
 }
 
 #[test]
+fn deleting_the_trailing_comma_repairs_the_golden_inputs() {
+    for (text, want) in [
+        ("p(a, b,).\n", "p(a, b).\n"),
+        ("f(a,).\n", "f(a).\n"),
+        ("p(a, b, ).\n", "p(a, b ).\n"),
+    ] {
+        assert_eq!(repaired_comma(text), want, "{text}");
+    }
+}
+
+#[test]
+fn a_doubled_trailing_comma_offers_no_deletion() {
+    let text = "f(a,,).\n";
+    let mut catalog = SourceSet::new();
+    let file = catalog
+        .add("input.lp".to_owned(), text.to_owned())
+        .expect("admits");
+    let source = Source::new(file, text.to_owned()).expect("admits");
+    let parse = parse(&source, Dialect::Clingo);
+    let trailing = parse
+        .diagnostics()
+        .iter()
+        .find(|diagnostic| {
+            matches!(
+                diagnostic.kind(),
+                SyntaxErrorKind::UnexpectedToken {
+                    mistake: Some(KnownMistake::TrailingCommaInArguments { .. }),
+                    ..
+                }
+            )
+        })
+        .expect("the trailing comma is still named");
+    let lowered = trailing.to_diagnostic();
+    assert!(lowered.suggestions().is_empty());
+    assert!(lowered.helps()[0].contains("trailing comma"));
+}
+
+/// The text after the machine-applicable comma deletion.
+fn repaired_comma(text: &str) -> String {
+    let mut catalog = SourceSet::new();
+    let file = catalog
+        .add("input.lp".to_owned(), text.to_owned())
+        .expect("admits");
+    let source = Source::new(file, text.to_owned()).expect("admits");
+    let parsed = parse(&source, Dialect::Clingo);
+    let lowered = parsed
+        .diagnostics()
+        .iter()
+        .find(|diagnostic| {
+            matches!(
+                diagnostic.kind(),
+                SyntaxErrorKind::UnexpectedToken {
+                    mistake: Some(KnownMistake::TrailingCommaInArguments { comma }),
+                    ..
+                } if !comma.span.is_empty()
+            )
+        })
+        .expect("a deletable trailing comma")
+        .to_diagnostic();
+    let suggestion = &lowered.suggestions()[0];
+    assert_eq!(suggestion.applicability(), Applicability::MachineApplicable);
+    let edit = &suggestion.edits()[0];
+    assert_eq!(edit.replacement, "");
+    let start = usize::try_from(edit.location.span.start().get()).expect("offset fits");
+    let end = usize::try_from(edit.location.span.end().get()).expect("offset fits");
+    let mut fixed = text.to_owned();
+    fixed.replace_range(start..end, "");
+    let again = Source::new(SourceId::new(0), fixed.clone()).expect("admits");
+    let repaired = parse(&again, Dialect::Clingo);
+    assert!(
+        repaired.diagnostics().iter().all(|diagnostic| {
+            !matches!(
+                diagnostic.kind(),
+                SyntaxErrorKind::UnexpectedToken {
+                    mistake: Some(KnownMistake::TrailingCommaInArguments { .. }),
+                    ..
+                }
+            )
+        }),
+        "{text}: the repair left a trailing comma"
+    );
+    fixed
+}
+
+#[test]
 fn known_mistake_query_mark_needs_asp_core_2() {
     diag("hint-query-mark", "p(1)?");
 }
@@ -223,6 +309,32 @@ fn known_mistake_query_mark_needs_asp_core_2() {
 #[test]
 fn known_mistake_leading_zero_numeral() {
     diag("hint-leading-zero", "p(007).\n");
+}
+
+#[test]
+fn an_empty_condition_and_a_heuristic_carry_their_applicability() {
+    assert_eq!(
+        applicability("p(X) : | q(X).\n"),
+        Applicability::MaybeIncorrect
+    );
+    assert_eq!(
+        applicability("p(X) : , q(X).\n"),
+        Applicability::MaybeIncorrect
+    );
+    assert_eq!(
+        applicability("#heuristic a : b.\n"),
+        Applicability::HasPlaceholders
+    );
+}
+
+fn applicability(text: &str) -> Applicability {
+    let mut catalog = SourceSet::new();
+    let file = catalog
+        .add("input.lp".to_owned(), text.to_owned())
+        .expect("admits");
+    let source = Source::new(file, text.to_owned()).expect("admits");
+    let parsed = parse(&source, Dialect::Clingo);
+    parsed.diagnostics()[0].to_diagnostic().suggestions()[0].applicability()
 }
 
 #[test]
