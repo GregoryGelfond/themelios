@@ -21,11 +21,14 @@ Picked, 11:15 AM America/Chicago: "one note on themelios - since we are adding t
 Meaning: operationalization by Zetesis Architect: the integration runs in the same push as ruling [0001](0001-v1-suggestions-and-hint.md) (suggestions and `Severity::Hint`), at equal priority, and does not wait for 0002. Its goal is a themelios that is feature complete as a base layer: the clingo and clingcon backends are complete behind `themelios-solve`, so downstream work builds on the public API without workarounds. "Feature complete" means the capability table of Ruling 1 is closed, each row by its acceptance test.
 
 Card: "Which clingo and clingcon should themelios pin?", 2026-12-04 11:31 AM America/Chicago
-Asked: Which clingo and clingcon should themelios pin?
+Asked: Which clingo and clingcon should themelios pin? Options: "clingo 5.8.3 and clingcon 5.2.2 (recommended)" /
+"Keep 5.8.2 and 5.2.1" / "5.8.3 for the adapter, 5.8.2 for the differentials"
 Picked: "clingo 5.8.3 and clingcon 5.2.2 (recommended)"
 Meaning: operationalization by Zetesis Architect: themelios pins clingo 5.8.3 and clingcon 5.2.2 everywhere: the vendored sources of the `-sys` crate, the design of record, and `pixi.toml`, which supplies the differential oracles. zetesis 0009 has the same primary clingo, so the two projects compare against one clingo. The existing differentials are re-run against 5.8.3 in their own pull request (Ruling 2, step 2).
+
 Card: "Where should the themelios adapter build clingo from?", 2026-12-04 11:31 AM America/Chicago
-Asked: Where should the themelios adapter build clingo from?
+Asked: Where should the themelios adapter build clingo from? Options: "Vendored source, static, as designed
+(recommended)" / "System or pixi libraries" / "Both, chosen by feature"
 Picked: "Vendored source, static, as designed (recommended)"
 Meaning: operationalization by Zetesis Architect: `themelios-potassco-sys` builds libclingo and libclingcon from their unmodified upstream sources, as submodules at the release commits of 5.8.3 and 5.2.2, linked statically, on macOS and Linux, as the October design says. No system or pixi library is linked. Under Gregory's disk-hygiene bar, the `-sys` pull request measures and reports the cost (Ruling 2, step 3).
 
@@ -38,16 +41,22 @@ Card: none (typed)
 Asked: none (typed)
 Picked, 11:37 AM America/Chicago: "note that KRML should be treated as a mission critical production compiler now and be kept to the same zetesis/themelios quality floor"
 Meaning: operationalization by Zetesis Architect: KRML is a consumer held to the same quality floor as themelios, so what it needs of `themelios-solve` is specified and tested like any other capability, not left to workarounds. This decides nothing about KRML's own code. It is the reason for Ruling 7 and for the test rows C16 to C20.
+
 Card: "Should themelios-solve add projected enumeration?", 2026-12-04 11:38 AM America/Chicago
-Asked: Should themelios-solve add projected enumeration?
+Asked: Should themelios-solve add projected enumeration? Options: "After 0003, as its own small ruling
+(recommended)" / "Add it to 0003 now" / "Keep it reserved; KRML works without it"
 Picked: "After 0003, as its own small ruling (recommended)"
 Meaning: operationalization by Zetesis Architect: projection stays out of this ruling's scope and gets no row in the capability table. A follow-up ruling, written after this ruling's pull requests land, decides it (Ruling 8). Until then `solve` yields every stable model whatever the program projects, as the design says.
+
 Card: "Should solver diagnostics carry a statement identity that KRML chooses?", 2026-12-04 11:38 AM America/Chicago
-Asked: Should solver diagnostics carry a statement identity that KRML chooses?
+Asked: Should solver diagnostics carry a statement identity that KRML chooses? Options: "Yes, a caller key on every
+diagnostic (recommended)" / "No, map back through source locations"
 Picked: "Yes, a caller key on every diagnostic (recommended)"
 Meaning: operationalization by Zetesis Architect: a caller supplies an opaque key per statement; it travels in the statement's provenance, and every refusal, diagnostic and attributable engine error returns it. Ruling 7 specifies it, and row C16 closes it.
+
 Card: "Should the shared clingo/clingcon test include zetesis?", 2026-12-04 11:38 AM America/Chicago
-Asked: Should the shared clingo/clingcon test include zetesis?
+Asked: Should the shared clingo/clingcon test include zetesis? Options: "Yes, as a 0.10.0 acceptance test
+(recommended)" / "Yes, and 0003 isn't complete without it" / "No; the engine-free stub is enough"
 Picked: "Yes, as a 0.10.0 acceptance test (recommended)"
 Meaning: operationalization by Zetesis Architect: row C15 stays clingo, clingcon and the engine-free stub. The same program through zetesis is an acceptance test of zetesis 0.10.0 under zetesis ruling 0012, once zetesis adopts the new themelios with an adapter. Nothing in this ruling waits for it, and it does not touch zetesis 0.9.x.
 
@@ -347,4 +356,8 @@ request (Ruling 2, step 1), which can open now.
 
 ## Open items
 
-None. The pins and the build source were decided on 2026-12-04 (Decision).
+1. **Projected enumeration.** A follow-up ruling, to be written after this ruling's pull requests land
+   (Ruling 8; Decision, 11:38 AM). Its number is assigned when it is written, and the README index gets
+   its row then.
+2. **Questions a pull request raises under Ruling 0**, when it finds the October design does not hold.
+   Each goes to Gregory through Chief and is recorded here when it is raised.
