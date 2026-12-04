@@ -465,6 +465,16 @@ mod tests {
     }
 
     #[test]
+    fn debug_names_the_parse_and_its_fields() {
+        let source = admitted("p.\n");
+        let parse = parse(&source, Dialect::Clingo);
+        let rendered = format!("{parse:?}");
+        assert!(rendered.starts_with("Parse {"), "{rendered}");
+        assert!(rendered.contains("diagnostics"), "{rendered}");
+        assert!(rendered.contains("dialect"), "{rendered}");
+    }
+
+    #[test]
     fn a_plain_program_asks_for_each_token_about_once() {
         // §4.2's rule: with no region boundary, lookahead, or long trivia run, each
         // token is asked for once, the end of input besides — where asking again at

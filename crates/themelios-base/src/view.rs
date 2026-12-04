@@ -1576,4 +1576,319 @@ error[syntax::unexpected-token]: m
             }
         );
     }
+
+    // Suggestion diffs. A one-line golden leaves the prefix, the suffix,
+    // and the line-shift arithmetic unexecuted; these windows exercise
+    // them (base.md §7.1).
+
+    fn edit_at(start: u32, end: u32, replacement: &str) -> Edit {
+        Edit {
+            location: Location {
+                source: SourceId::new(0),
+                span: Span::new(ByteOffset::new(start), ByteOffset::new(end))
+                    .expect("ordered endpoints"),
+            },
+            replacement: replacement.to_owned(),
+        }
+    }
+
+    fn rendered_fix(text: &str, edits: Vec<Edit>) -> String {
+        let mut catalog = SourceSet::new();
+        catalog
+            .add("demo.lp".to_owned(), text.to_owned())
+            .expect("small text admits");
+        let diagnostic = Diagnostic::new(
+            UNEXPECTED,
+            Severity::Error,
+            "m".to_owned(),
+            label_in_first_source(0, 1),
+        )
+        .expect("non-empty headline")
+        .with_suggestion(
+            Suggestion::new("fix it".to_owned(), edits, Applicability::MachineApplicable)
+                .expect("the edits admit"),
+        );
+        human(&diagnostic, &catalog)
+    }
+
+    #[test]
+    fn a_shared_prefix_line_stays_out_of_the_diff() {
+        // "a\nb\nc" occupies bytes 0..5. The leading lines match, so only
+        // the changed line is printed, numbered where it stood.
+        let rendered = rendered_fix("a\nb\nc\n", vec![edit_at(0, 5, "a\nb\nC")]);
+        let expected = "\
+error[syntax::unexpected-token]: m
+ --> demo.lp:1:1
+  |
+1 | a
+  | ^
+  = help: fix it
+  |
+3 - c
+3 + C
+";
+        assert_eq!(rendered, expected);
+    }
+
+    #[test]
+    fn a_shared_suffix_line_stays_out_of_the_diff() {
+        let rendered = rendered_fix("a\nb\nc\n", vec![edit_at(0, 5, "A\nb\nc")]);
+        let expected = "\
+error[syntax::unexpected-token]: m
+ --> demo.lp:1:1
+  |
+1 | a
+  | ^
+  = help: fix it
+  |
+1 - a
+1 + A
+";
+        assert_eq!(rendered, expected);
+    }
+
+    #[test]
+    fn an_unchanged_replacement_prints_no_changed_lines() {
+        // The window equals its replacement: the common prefix consumes
+        // it, and the suggestion keeps its help with no diff rows.
+        let rendered = rendered_fix("a\nb\nc\n", vec![edit_at(0, 5, "a\nb\nc")]);
+        let expected = "\
+error[syntax::unexpected-token]: m
+ --> demo.lp:1:1
+  |
+1 | a
+  | ^
+  = help: fix it
+";
+        assert_eq!(rendered, expected);
+    }
+
+    #[test]
+    fn a_line_inserted_above_shifts_the_later_hunk() {
+        // Replacing "a" with "a\nX" adds a line. The later hunk's new
+        // line number follows that shift, and the untouched line between
+        // the hunks is elided.
+        let rendered = rendered_fix("a\nb\nc\n", vec![edit_at(0, 1, "a\nX"), edit_at(4, 5, "C")]);
+        let expected = "\
+error[syntax::unexpected-token]: m
+ --> demo.lp:1:1
+  |
+1 | a
+  | ^
+  = help: fix it
+  |
+2 + X
+ ..
+3 - c
+4 + C
+";
+        assert_eq!(rendered, expected);
+    }
+
+    #[test]
+    fn deleting_a_newline_joins_the_following_line() {
+        // The span's last byte is the newline, so the hunk takes the
+        // following line with it: both old lines go, one joined line
+        // replaces them.
+        let rendered = rendered_fix("ab\ncd\n", vec![edit_at(2, 3, "")]);
+        let expected = "\
+error[syntax::unexpected-token]: m
+ --> demo.lp:1:1
+  |
+1 | ab
+  | ^
+  = help: fix it
+  |
+1 - ab
+2 - cd
+1 + abcd
+";
+        assert_eq!(rendered, expected);
+    }
+
+    #[test]
+    fn a_shorter_replacement_of_a_whole_line_maps_to_the_line_end() {
+        // The edit ends where the line's content ends, and the
+        // replacement is shorter: the new window is that replacement,
+        // not the byte past it.
+        let rendered = rendered_fix("ab\n", vec![edit_at(0, 2, "W")]);
+        let expected = "\
+error[syntax::unexpected-token]: m
+ --> demo.lp:1:1
+  |
+1 | ab
+  | ^
+  = help: fix it
+  |
+1 - ab
+1 + W
+";
+        assert_eq!(rendered, expected);
+    }
+
+    #[test]
+    fn a_later_insertion_does_not_widen_an_earlier_hunk() {
+        // "a\n\nb\n": the insertion of `X` before `b` is a later hunk.
+        // The first hunk's window stays the first line.
+        let rendered = rendered_fix("a\n\nb\n", vec![edit_at(0, 1, "A"), edit_at(3, 3, "X")]);
+        let expected = "\
+error[syntax::unexpected-token]: m
+ --> demo.lp:1:1
+  |
+1 | a
+  | ^
+  = help: fix it
+  |
+1 - a
+1 + A
+ ..
+3 - b
+3 + Xb
+";
+        assert_eq!(rendered, expected);
+    }
+
+    #[test]
+    fn a_span_starting_inside_a_character_names_that_byte() {
+        // 'é' occupies bytes 1..3. Byte 2 is inside it, so the
+        // placeholder names the start, not the end.
+        let rendered = rendered_fix("aé", vec![edit_at(2, 3, "e")]);
+        let expected = "\
+error[syntax::unexpected-token]: m
+ --> demo.lp:1:1
+  |
+1 | aé
+  | ^
+  = help: fix it
+  |
+  | <edit 0 does not fit source 0: byte 2 splits a character>
+";
+        assert_eq!(rendered, expected);
+    }
+
+    #[test]
+    fn an_index_past_its_text_names_the_disagreement() {
+        // The index was built from a longer text than the catalog
+        // serves. The edit fits the text; the line span does not.
+        struct Disagree {
+            text: String,
+            index: crate::line::LineIndex,
+        }
+        impl crate::source::Sources for Disagree {
+            fn name(&self, _: SourceId) -> Option<&str> {
+                Some("demo.lp")
+            }
+            fn text(&self, _: SourceId) -> Option<&str> {
+                Some(&self.text)
+            }
+            fn line_index(&self, _: SourceId) -> Option<&crate::line::LineIndex> {
+                Some(&self.index)
+            }
+        }
+        let longer = crate::source::Source::new(SourceId::new(0), "ab\n".to_owned())
+            .expect("small text admits");
+        let catalog = Disagree {
+            text: "a".to_owned(),
+            index: crate::line::LineIndex::of(&longer),
+        };
+        let diagnostic = Diagnostic::new(
+            UNEXPECTED,
+            Severity::Error,
+            "m".to_owned(),
+            label_in_first_source(0, 1),
+        )
+        .expect("non-empty headline")
+        .with_suggestion(one_edit(0, 0, 1, "Z"));
+        let expected = "\
+error[syntax::unexpected-token]: m
+ --> demo.lp:1:1
+  |
+1 | <line does not fit the resolved text>
+  | ^
+  = help: fix it
+  |
+  | <edit 0 does not fit source 0: the line index disagrees with the text>
+";
+        assert_eq!(human(&diagnostic, &catalog), expected);
+    }
+
+    #[test]
+    fn an_index_that_admits_a_span_the_text_rejects_names_the_text() {
+        // The index covers bytes the text does not. `fits` refuses the
+        // edit; the position the editor reports is the text's, whose
+        // end is byte 3.
+        let (catalog, diagnostic) = index_longer_than_text();
+        let diagnostic = diagnostic.with_suggestion(one_edit(0, 0, 4, "z"));
+        assert_eq!(
+            editor(&diagnostic, &catalog, ColumnEncoding::Utf8Bytes),
+            Err(EditorRefusal::Position {
+                at: Location {
+                    source: SourceId::new(0),
+                    span: Span::new(ByteOffset::new(0), ByteOffset::new(4))
+                        .expect("ordered endpoints"),
+                },
+                refusal: PositionRefusal::OutOfBounds(crate::line::OffsetOutOfBounds {
+                    offset: ByteOffset::new(4),
+                    max: ByteOffset::new(3),
+                }),
+            })
+        );
+    }
+
+    #[test]
+    fn an_index_that_admits_a_mid_character_start_names_that_byte() {
+        // Byte 2 sits inside 'é'. The index, built from ASCII, admits
+        // it; the text does not, and the refusal names byte 2.
+        let (catalog, diagnostic) = index_longer_than_text();
+        let diagnostic = diagnostic.with_suggestion(one_edit(0, 2, 3, "e"));
+        assert_eq!(
+            editor(&diagnostic, &catalog, ColumnEncoding::Utf8Bytes),
+            Err(EditorRefusal::Position {
+                at: Location {
+                    source: SourceId::new(0),
+                    span: Span::new(ByteOffset::new(2), ByteOffset::new(3))
+                        .expect("ordered endpoints"),
+                },
+                refusal: PositionRefusal::NotCharBoundary(NotCharBoundary {
+                    offset: ByteOffset::new(2),
+                }),
+            })
+        );
+    }
+
+    /// Text `aé` (three bytes) under an index of `abcd\n`, so the index
+    /// admits offsets the text rejects.
+    fn index_longer_than_text() -> (LongerIndex, Diagnostic) {
+        let longer = crate::source::Source::new(SourceId::new(0), "abcd\n".to_owned())
+            .expect("small text admits");
+        let catalog = LongerIndex {
+            text: "aé".to_owned(),
+            index: crate::line::LineIndex::of(&longer),
+        };
+        let diagnostic = Diagnostic::new(
+            UNEXPECTED,
+            Severity::Error,
+            "m".to_owned(),
+            label_in_first_source(0, 1),
+        )
+        .expect("non-empty headline");
+        (catalog, diagnostic)
+    }
+
+    struct LongerIndex {
+        text: String,
+        index: crate::line::LineIndex,
+    }
+
+    impl crate::source::Sources for LongerIndex {
+        fn name(&self, _: SourceId) -> Option<&str> {
+            Some("demo.lp")
+        }
+        fn text(&self, _: SourceId) -> Option<&str> {
+            Some(&self.text)
+        }
+        fn line_index(&self, _: SourceId) -> Option<&crate::line::LineIndex> {
+            Some(&self.index)
+        }
+    }
 }

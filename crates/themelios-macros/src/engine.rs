@@ -414,6 +414,19 @@ mod tests {
     }
 
     #[test]
+    fn a_punct_other_than_hash_before_script_is_not_the_keyword() {
+        // The refusal is the `#` punct, not any punct that happens to
+        // sit before the identifier `script`.
+        let expansion = run(
+            TokenStream::from_str("=script.").expect("lexes"),
+            Entry::Program,
+            None,
+        )
+        .to_string();
+        assert!(!expansion.contains("script body"), "{expansion}");
+    }
+
+    #[test]
     fn a_program_without_a_script_assembles_no_script_keyword() {
         // The other half of the unreachability closure: a program block naming no `#script`
         // assembles a source whose text carries none, so script-body mode never arises (§4.8).
