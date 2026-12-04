@@ -5,8 +5,8 @@
 # 1.97.1); `coverage` needs cargo-llvm-cov, and `differential` needs pixi,
 # which supplies clingo 5.8.2 and the tree-sitter CLI (pixi.toml).
 #
-# The hosted workflow, .github/workflows/checks.yml, runs these same checks on
-# every push and pull request; run `full` green before you push.
+# The hosted workflow, .github/workflows/checks.yml, runs these same checks when
+# GitHub Actions is available; a local `full` run, green, is the floor.
 #
 #   scripts/check.sh portable      fmt, clippy (all features), test, the syntax examples, doc (-D warnings)
 #   scripts/check.sh coverage      line coverage, floor 90 (cargo-llvm-cov)

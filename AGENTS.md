@@ -46,7 +46,7 @@ Repository knowledge is in the specification and the designs of record, not a di
 
 ## Validate the affected contract
 
-Run the gate through the single entry point before pushing. The hosted workflow runs the same checks on every push and pull request:
+Run the gate through the single entry point before pushing; CONTRIBUTING.md states what decides landing. When available, the hosted workflow runs the same checks on pushes and pull requests:
 
 | mode | scope |
 |---|---|

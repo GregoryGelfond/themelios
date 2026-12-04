@@ -202,7 +202,8 @@ scripts/check.sh full     # fmt, clippy, tests, docs, coverage, and the clingo d
 ```
 
 `scripts/check.sh` is the single gate entry point; run `full` before you push.
-The same checks run in CI on every push and pull request. See
+The same checks also run in hosted CI on pushes and pull requests when it is
+available; the local run is the floor (CONTRIBUTING.md). See
 [`CONTRIBUTING.md`](CONTRIBUTING.md#verification-and-review) for the details.
 
 ## Status
