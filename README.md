@@ -6,7 +6,7 @@
 [![checks](https://img.shields.io/github/actions/workflow/status/GregoryGelfond/themelios/checks.yml?branch=main&style=flat-square&label=checks)](https://github.com/GregoryGelfond/themelios/actions/workflows/checks.yml)
 [![Documentation](https://img.shields.io/badge/docs-design%20of%20record-blue?style=flat-square)](#documentation)
 
-θεμέλιος, *foundation* — the library-first groundwork for Answer Set Programming tools in Rust.
+θεμέλιος, *foundation* — the [library-first](AGENTS.md#standing-bar) groundwork for Answer Set Programming tools in Rust.
 
 themelios reads, represents, analyzes, and builds Answer Set Programming (ASP)
 programs — the clingo/clingcon language and the ASP-Core-2 standard — as Rust
@@ -42,8 +42,8 @@ does. The clingo and clingcon adapters are next.
   "no answer set". A request beyond an engine's declared capabilities is a
   typed refusal, never a silent downgrade, and arithmetic that would overflow
   is refused rather than wrapped.
-- **No panics at the boundary.** Every foreign input crosses a `Result` with
-  typed diagnostics, and the tiers contain no `unsafe` code.
+- **No panics at the boundary.** Foreign input is held to the
+  [standing bar](AGENTS.md#standing-bar), and the tiers contain no `unsafe` code.
 
 ## A first example
 
