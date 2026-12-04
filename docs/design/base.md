@@ -575,19 +575,18 @@ pub enum Severity { Note, Warning, Error }
 Exactly the specification's three words (spec §2 item 9): `Note` is a real
 standalone severity — a solver frontend ships its engine's informational
 class as its own face — not merely an attachment role. An editor-protocol
-`Hint` has no v1 producer; it is recorded as known pressure at the
-language-server consumer checkpoint (§11), not carried now.
+`Hint` is not in the enum today; its absence is a known gap against the
+standing bar's diagnostics floor, recorded once in §11.
 
 **Closedness is a ruled tradeoff, both sides on the page.** Closed buys
 every consumer exhaustive matching on the specification's own
-trichotomy. The price, accepted here: if the recorded `Hint` pressure
-lands at the language-server checkpoint, admitting it is a breaking
-change through every exhaustive match — which the pre-1.0 stability
-posture prices correctly (spec §13: stability is earned at consumer
-checkpoints, and this surface will not have frozen before that
-checkpoint runs). `#[non_exhaustive]` was considered and rejected: it
-would tax every consumer with a wildcard arm on a closed trichotomy
-today to hedge a pressure that has no producer yet.
+trichotomy. The price, accepted here: closing the `Hint` gap recorded in
+§11 adds a variant, a breaking change through every exhaustive match —
+which the pre-1.0 stability posture prices correctly (spec §13:
+stability is earned at consumer checkpoints, and this surface has not
+frozen). `#[non_exhaustive]` was considered and rejected: it would tax
+every consumer with a wildcard arm on a closed trichotomy to hedge a
+change that, when it comes, is made once and deliberately.
 
 ### 6.3 Labels and attachments
 
