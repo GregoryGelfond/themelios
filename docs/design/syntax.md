@@ -2905,10 +2905,10 @@ Named reserved seams — deferred with reasons and their arriving
 consumers, not gaps:
 
 - **Tree editing** (rust-analyzer's assist idiom): arrives with the
-  language-server consumer class; base's suggestion machinery, which
-  tree editing would carry, is not a seam but a known gap recorded in
-  base §11; rowan 0.17.0 keeps green-level splicing for it (§14). Until
-  then, text is the edit medium (spec §6.8).
+  language-server consumer class; rowan 0.17.0 keeps green-level splicing
+  for it (§14). Until then, text is the edit medium (spec §6.8), which is
+  also the form of a diagnostic's suggested fixes
+  ([ruling 0001](../rulings/0001-v1-suggestions-and-hint.md)).
 - **Durable identity across edits** — syntax-pointer *paths* at the
   typed-AST layer (spec §6.8): `SyntaxNodePtr` is positional identity
   now; the durable form arrives with the first incremental consumer.
@@ -2938,8 +2938,7 @@ consumers, not gaps:
   and this tier's answer is that identifiers are token texts in a
   shared green tree, and symbol identity is the program tier's, where
   the term algebra lives.
-- **Human-view options:** base's seam, unchanged. (`Severity::Hint` is
-  not listed here: base §11 records it as a known gap.)
+- **Human-view options:** base's seam, unchanged.
 - **The clingo 6.x language:** a third surface until the grammar's
   upgrade protocol runs (grammar §12); nothing here anticipates it.
 

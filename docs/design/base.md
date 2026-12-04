@@ -572,21 +572,23 @@ police tables it cannot see.
 pub enum Severity { Note, Warning, Error }
 ```
 
-Exactly the specification's three words (spec §2 item 9): `Note` is a real
-standalone severity — a solver frontend ships its engine's informational
-class as its own face — not merely an attachment role. An editor-protocol
-`Hint` is not in the enum today; its absence is a known gap against the
-standing bar's diagnostics floor, recorded once in §11.
+Exactly the specification's three words today (spec §2 item 9): `Note` is
+a real standalone severity — a solver frontend ships its engine's
+informational class as its own face — not merely an attachment role. An
+editor-protocol `Hint` is v1 scope: it joins as the least severe variant;
+its placement, its producers, and the specification's amendment are ruled
+in [ruling 0001](../rulings/0001-v1-suggestions-and-hint.md). This block is
+revised with the code that adds it.
 
 **Closedness is a ruled tradeoff, both sides on the page.** Closed buys
 every consumer exhaustive matching on the specification's own
-trichotomy. The price, accepted here: closing the `Hint` gap recorded in
-§11 adds a variant, a breaking change through every exhaustive match —
-which the pre-1.0 stability posture prices correctly (spec §13:
+trichotomy. The price, accepted here: adding `Hint`, which ruling 0001
+puts in v1, is a new variant, a breaking change through every exhaustive
+match — which the pre-1.0 stability posture prices correctly (spec §13:
 stability is earned at consumer checkpoints, and this surface has not
 frozen). `#[non_exhaustive]` was considered and rejected: it would tax
-every consumer with a wildcard arm on a closed trichotomy to hedge a
-change that, when it comes, is made once and deliberately.
+every consumer with a wildcard arm on a closed set to hedge a change
+that is made once and deliberately, and ruling 0001 is that change.
 
 ### 6.3 Labels and attachments
 
@@ -988,18 +990,13 @@ tier's landing.
 
 ## 11. Reserved seams and non-goals
 
-Everything below is deferred with a stated reason and the consumer whose
-arrival schedules it, except two known gaps against the standing bar's
-diagnostics floor; scheduling them is pending Gregory's decision:
+Named reserved seams — deferred with reasons and their arriving
+consumers, not gaps:
 
 - **Structured-payload passthrough** on the normal form (a typed data
   slot surviving lowering): its consumer is an out-of-process actor on
   tier payloads, which v1 does not have — in-process consumers use the
   tier's typed diagnostics (§6.5).
-- **Suggestion machinery (machine-applicable fixes attached to
-  diagnostics):** a known gap against the standing bar's diagnostics floor.
-- **`Severity::Hint`:** a known gap against the standing bar's diagnostics
-  floor.
 - **Source-origin metadata** (document / snippet / …): attachment point
   is a field on `Source` and a `Sources` accessor; lands with the first
   consumer that acts on the distinction — today none does, and a

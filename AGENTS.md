@@ -24,6 +24,7 @@ Repository knowledge is in the specification and the designs of record, not a di
 - What themelios is, its tiers and crates, how it is assured, and its trust architecture: [`docs/specification.md`](docs/specification.md) (§1–§2, §10, §12).
 - The language: the grammar of record, [`docs/grammar.md`](docs/grammar.md) — the shared clingo/clingcon syntax and its ASP-Core-2 dialect.
 - Each tier's surface, laws, and costs: its design of record under [`docs/design/`](docs/design/) — `base`, `syntax`, `program`, `analysis`, `macros`, `solve`, and `query`.
+- Standing design decisions: the numbered rulings under [`docs/rulings/`](docs/rulings/); where a design or a guide disagrees with an accepted ruling, the ruling governs.
 - The security posture: specification §12.3–§12.4 and [`SECURITY.md`](SECURITY.md).
 - Worked usage: the examples in [`README.md`](README.md) and the syntax tier's example witnesses in [`crates/themelios-syntax/examples/`](crates/themelios-syntax/examples/).
 
