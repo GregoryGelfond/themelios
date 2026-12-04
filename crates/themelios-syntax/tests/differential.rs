@@ -22,9 +22,9 @@ use themelios_base::diagnostic::ToDiagnostic;
 use themelios_base::source::{Source, SourceId};
 use themelios_base::span::Span;
 use themelios_syntax::ast::{self, Statement};
+use themelios_syntax::diagnostic::{Synonym, SyntaxErrorKind};
 use themelios_syntax::dialect::Dialect;
 use themelios_syntax::parse::{Parse, parse};
-use themelios_syntax::diagnostic::{Synonym, SyntaxErrorKind};
 
 /// The pin (docs/grammar.md §3).
 const AUTHORITY_VERSION: &str = "5.8.2";
