@@ -990,15 +990,18 @@ tier's landing.
 ## 11. Reserved seams and non-goals
 
 Named reserved seams — deferred with reasons and their arriving
-consumers, not gaps:
+consumers, not gaps except the two known gaps:
 
 - **Structured-payload passthrough** on the normal form (a typed data
   slot surviving lowering): its consumer is an out-of-process actor on
   tier payloads, which v1 does not have — in-process consumers use the
   tier's typed diagnostics (§6.5).
-- **Fix and suggestion machinery:** arrives with the language-server
-  consumer class, not v1.
-- **`Severity::Hint`:** same checkpoint, recorded pressure (§6.2).
+- **Fix and suggestion machinery:** a known gap against the standing bar's
+  diagnostics floor (AGENTS.md); its consumer class, language servers, is
+  named by the bar. Scheduling is pending Gregory's decision.
+- **`Severity::Hint`:** a known gap against the standing bar's diagnostics
+  floor (AGENTS.md); its consumer class, language servers, is named by the
+  bar. Scheduling is pending Gregory's decision.
 - **Source-origin metadata** (document / snippet / …): attachment point
   is a field on `Source` and a `Sources` accessor; lands with the first
   consumer that acts on the distinction — today none does, and a

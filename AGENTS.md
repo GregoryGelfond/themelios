@@ -4,12 +4,18 @@ Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before making changes. It is the autho
 
 ## Standing bar
 
-Hold the work to this bar.
+Gregory Gelfond, 2026-12-04 (typed):
 
-- **Mission-critical.** Foreign input never panics: it crosses a `Result` boundary and returns a typed diagnostic or fault, never a bare string. Parsers and doors are bulletproof, backed by fuzzing and property tests, with resource bounds wherever input is untrusted.
-- **Diagnostics.** rustc and rust-analyzer are the floor, not the goal: exact primary and secondary spans, a stable code for each diagnostic, labels plus notes and help, machine-applicable suggestions where possible, recovery so a run reports more than the first error, and a structured form tools such as a language server can read.
-- **KR-first, library-first.** Start from the fundamental kinds of objects and the questions to ask about them; the API is those objects and questions. Every capability goes through a typed library API before any CLI.
-- **Single source of truth.** State each fact once, in its proper place, and derive the rest. MVC separation enforces that: each fact lives in exactly one model, the authoritative typed domain state. Views (CLI output, diagnostics rendering, display such as `#show`, docs generated from code) only read and render that model; they never hold or recompute truth. Controllers (doors, the CLI, adapters such as the `Backend` over `Session`) map requests onto model operations and add no semantics. Duplicate mechanisms need an explicit ruling. This goes with Einstein's razor (as simple as possible, but no simpler) and is a distinct requirement: it concerns where truth lives, not how small the design is.
+> we should always be striving to build things at a mission-critical level, so for example our parsers etc. should be able to provide diagnostics with rust-analyzer/rustc as the floor in terms of quality and be bulletproof. we should also design all of our systems using KR (knowledge representation principles) and as libraries first - there should be notes in both zetesis and themelios for this as well as the working-with-gregory.md file on ~/Desktop
+
+> we also should embrace having single sources of truth in the code so we will use MVC principles as well - this dovetails with Einstein's Razor and the other engineering principles but is a bit different as well
+
+Operationalization (Zetesis Architect):
+
+1. **Mission-critical.** Foreign input never panics. Doors and parsers are bulletproof: fuzzed and property-tested, with resource bounds on untrusted input. Every foreign input returns a typed diagnostic or fault, never a panic or a bare string. Every foreign input crosses a `Result` boundary returning a typed diagnostic or fault — never a panic, never a bare string. Every foreign input crosses a `Result` with typed diagnostics.
+2. **Diagnostics at the rustc and rust-analyzer floor.** Exact primary and secondary spans, stable codes, labels with notes and help, machine-applicable suggestions where possible, recovery that reports more than the first error, and a structured form tools can consume. That floor is a minimum, not a target.
+3. **KR-first and library-first.** Begin with the fundamental kinds of objects and the questions to answer about them; the API is those objects and those questions. Every capability is a typed library API before it is a CLI feature.
+4. **Single source of truth by MVC.** Each fact lives once, in its model: the typed domain state. Views read and render that model and never hold or recompute truth. Controllers (doors, raising and rendering, and adapters) map requests onto model operations and add no semantics. A duplicate mechanism needs an explicit ruling. This works together with Einstein's Razor and the other engineering principles, but it is a separate requirement: it governs where truth lives, not how small the design is.
 
 ## Find the relevant boundary
 
