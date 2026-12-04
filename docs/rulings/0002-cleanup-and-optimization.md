@@ -117,7 +117,10 @@ code the previous one left. Within a phase, removing comes before adding (subtra
 - Until 0003's last pull request merges, this pass does not edit `crates/themelios-solve/`,
   `crates/themelios-potassco/`, `crates/themelios-potassco-sys/`, `docs/design/solve.md`, `pixi.toml` or
   `scripts/check.sh`.
-- Everything else is open from the start: `themelios-program`, `themelios-analysis`, `themelios-query`,
+- Until 0003's step 4 (the caller key) merges, this pass also does not edit
+  `crates/themelios-program/src/provenance.rs` or `docs/design/program.md` §6, though `themelios-program` is
+  otherwise open. Those two paths join the pass at the next phase boundary after step 4.
+- Everything else is open from the start: `themelios-program` (but for the two paths above), `themelios-analysis`, `themelios-query`,
   `themelios-macros`, the rest of `themelios-base` and `themelios-syntax`, and the benches of all crates
   outside the excluded paths.
 
