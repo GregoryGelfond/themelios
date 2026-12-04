@@ -1631,6 +1631,24 @@ error[syntax::unexpected-token]: m
     }
 
     #[test]
+    fn a_deleted_trailing_line_is_the_only_row() {
+        // The replacement is the common prefix and nothing after it, so
+        // the new side is shorter. Only the deleted line is printed.
+        let rendered = rendered_fix("a\nb\nc\n", vec![edit_at(0, 5, "a\nb")]);
+        let expected = "\
+error[syntax::unexpected-token]: m
+ --> demo.lp:1:1
+  |
+1 | a
+  | ^
+  = help: fix it
+  |
+3 - c
+";
+        assert_eq!(rendered, expected);
+    }
+
+    #[test]
     fn a_shared_suffix_line_stays_out_of_the_diff() {
         let rendered = rendered_fix("a\nb\nc\n", vec![edit_at(0, 5, "A\nb\nc")]);
         let expected = "\
