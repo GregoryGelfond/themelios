@@ -162,6 +162,30 @@ fn an_error_in_the_statement_suppresses_the_hint() {
 }
 
 #[test]
+fn a_lexical_error_in_the_statement_suppresses_the_hint() {
+    // `$$$` is an error token, not an `ERROR` node. The hint still
+    // stays quiet, because the error's span meets the statement.
+    assert!(!has_spelling_hint("p(X) :- X == $$$.\n", Dialect::Clingo));
+}
+
+#[test]
+fn an_error_in_another_statement_leaves_the_hint() {
+    // The spans do not meet: half-open, and the error starts after
+    // the statement that holds `==`.
+    assert!(has_spelling_hint("p(X) :- X == 1.\n$$$\n", Dialect::Clingo));
+}
+
+#[test]
+fn a_warning_in_the_statement_leaves_the_hint() {
+    // A doc comment inside the head is a warning. Only an error
+    // suppresses the hint.
+    assert!(has_spelling_hint(
+        "p(%! note\nX) :- X == 1.\n",
+        Dialect::Clingo
+    ));
+}
+
+#[test]
 fn the_hint_renders_for_a_person_and_an_editor() {
     let text = "p(X) :- X == 1.\n";
     let mut catalog = SourceSet::new();
