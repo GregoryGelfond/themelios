@@ -4,13 +4,7 @@ Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before making changes. It is the autho
 
 ## Standing bar
 
-Gregory Gelfond, 2026-12-04 (typed):
-
-> we should always be striving to build things at a mission-critical level, so for example our parsers etc. should be able to provide diagnostics with rust-analyzer/rustc as the floor in terms of quality and be bulletproof. we should also design all of our systems using KR (knowledge representation principles) and as libraries first - there should be notes in both zetesis and themelios for this as well as the working-with-gregory.md file on ~/Desktop
-
-> we also should embrace having single sources of truth in the code so we will use MVC principles as well - this dovetails with Einstein's Razor and the other engineering principles but is a bit different as well
-
-Operationalization (Zetesis Architect):
+This bar applies to every change. Its source, including Gregory Gelfond's words, is zetesis [ruling 0010](https://github.com/GregoryGelfond/zetesis/blob/main/docs/rulings/0010-standing-bar.md).
 
 1. **Mission-critical.** Foreign input never panics. Doors and parsers are bulletproof: fuzzed and property-tested, with resource bounds on untrusted input. Every foreign input crosses a `Result` boundary returning a typed diagnostic or fault — never a panic, never a bare string.
 2. **Diagnostics at the rustc and rust-analyzer floor.** Exact primary and secondary spans, stable codes, labels with notes and help, machine-applicable suggestions where possible, recovery that reports more than the first error, and a structured form tools can consume. That floor is a minimum, not a target.
