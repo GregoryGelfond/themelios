@@ -712,6 +712,21 @@ mod tests {
     }
 
     #[test]
+    fn a_doc_comment_in_a_term_fragment_documents_no_statement() {
+        // A term entry has no statement, so a doc comment there is
+        // trivia whose reason is that no statement follows — depth is
+        // zero, and `skipping` is what makes the comment trivia.
+        let source = admitted("%! note\n");
+        let parse = parse_term(&Lexer::new(&source, Dialect::Clingo), NestingLimit::DEFAULT);
+        assert!(parse.diagnostics().iter().any(|diagnostic| matches!(
+            diagnostic.kind(),
+            SyntaxErrorKind::MisplacedDocComment {
+                reason: MisplacedDoc::NoStatementFollows
+            }
+        )));
+    }
+
+    #[test]
     fn errors_are_the_error_severity_diagnostics_in_order() {
         // A warning (the doc run no statement follows) beside lexical
         // errors. `errors` keeps the errors, in the order `diagnostics`
