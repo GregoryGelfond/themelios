@@ -110,17 +110,17 @@ exclude_re = [
     # token from the kept answers, and the trivia placement then finds no trivia or
     # places the same. Behavior-equivalent, as is answering no peek at all.
     "machine\\.rs:\\d+:\\d+: replace Parser<'s, S>::standing_peek -> Option<Peeked<'s>> with None",
-    "machine\\.rs:271:26: replace == with != in Parser<'s, S>::standing_peek",
-    "machine\\.rs:271:37: replace \\|\\| with && in Parser<'s, S>::standing_peek",
-    "machine\\.rs:271:53: replace == with != in Parser<'s, S>::standing_peek",
-    "machine\\.rs:272:17: replace && with \\|\\| in Parser<'s, S>::standing_peek",
-    "machine\\.rs:272:32: replace == with != in Parser<'s, S>::standing_peek",
-    "machine\\.rs:273:17: replace && with \\|\\| in Parser<'s, S>::standing_peek",
-    "machine\\.rs:273:43: replace == with != in Parser<'s, S>::standing_peek",
+    "machine\\.rs:274:26: replace == with != in Parser<'s, S>::standing_peek",
+    "machine\\.rs:274:37: replace \\|\\| with && in Parser<'s, S>::standing_peek",
+    "machine\\.rs:274:53: replace == with != in Parser<'s, S>::standing_peek",
+    "machine\\.rs:275:17: replace && with \\|\\| in Parser<'s, S>::standing_peek",
+    "machine\\.rs:275:32: replace == with != in Parser<'s, S>::standing_peek",
+    "machine\\.rs:276:17: replace && with \\|\\| in Parser<'s, S>::standing_peek",
+    "machine\\.rs:276:43: replace == with != in Parser<'s, S>::standing_peek",
     # After its trivia a lawful source's cursor stands at the peeked token, so `bump`'s
     # test that it does only chooses between placing the peek and reading the same token
     # again from the kept answers: the same token either way.
-    "machine\\.rs:429:32: replace == with != in Parser<'s, S>::bump",
+    "machine\\.rs:432:32: replace == with != in Parser<'s, S>::bump",
     # The term loop's frame stack is kept between runs for its capacity alone: a run that
     # starts from a fresh stack, or hands none back, runs the loop the same.
     "machine\\.rs:\\d+:\\d+: replace Parser<'s, S>::take_frame_stack -> Vec<Frame> with vec!\\[\\]",
@@ -177,17 +177,25 @@ exclude_re = [
     # neither the counter nor the guard's disjunction changes the
     # tree. Verified: `p((a,,))` and `p(f(,))` parse identically under both.
     "terms\\.rs:\\d+:\\d+: replace \\+= with \\*= in Parser<'_, S>::begin_operand",
-    "terms\\.rs:621:53: replace && with \\|\\| in Parser<'_, S>::operand",
+    "terms\\.rs:642:53: replace && with \\|\\| in Parser<'_, S>::operand",
     # The theory-loop synchronizers: on the reaching inputs — a theory element's
     # condition colon, a stray token between elements — these mutations produce
     # identical trees. Direct-checked (each applied, the full `cargo test
     # --workspace` run): all three SURVIVE, no test distinguishes them — a
-    # confirmed equivalence, not a triage. The body recovery's
-    # `statement_begins()` guard is not among them: a regression test
-    # (`a_directive_after_a_broken_body_ends_the_body`) kills it.
+    # confirmed equivalence, not a triage. Replacing the whole body with `true`
+    # survives the same suite: every kind that reaches the check already
+    # synchronizes. The body recovery's `statement_begins()` guard is not among
+    # them: a regression test (`a_directive_after_a_broken_body_ends_the_body`)
+    # kills it.
     "terms\\.rs:\\d+:\\d+: replace && with \\|\\| in Parser<'_, S>::theory_synchronizes",
     "terms\\.rs:\\d+:\\d+: replace == with != in Parser<'_, S>::theory_synchronizes",
-    "terms\\.rs:864:27: replace == with != in Parser<'_, S>::theory_operand",
+    "terms\\.rs:\\d+:\\d+: replace Parser<'_, S>::theory_synchronizes -> bool with true",
+    "terms\\.rs:887:27: replace == with != in Parser<'_, S>::theory_operand",
+    # Deleting this comma/semicolon arm falls through to the catch-all, which
+    # wraps the token and continues. Neither token satisfies `statement_begins`,
+    # so the arm and the catch-all build the same tree. The same deletion later
+    # in `body`, in the element loop, is a different site and is caught.
+    "statements\\.rs:378:21: delete match arm SyntaxKind::COMMA \\| SyntaxKind::SEMICOLON in Parser<'_, S>::body",
     # `follows_a_condition`'s condition detection gives the same mode for every
     # reaching token: a separator between empty elements (204, killed by a test)
     # exercises the walk; these two branches (the child-is-element early return
@@ -196,4 +204,39 @@ exclude_re = [
     # both SURVIVE the full suite — a confirmed equivalence, not a triage.
     "fusion\\.rs:251:24: replace == with != in follows_a_condition",
     "fusion\\.rs:\\d+:\\d+: replace match guard node\\.kind\\(\\) == SyntaxKind::THEORY_ELEMENT with true in follows_a_condition",
+
+    # ---- Suggested fixes (the human diff and its refusals) ----
+    # `text_position_refusal` names an offset the line index admitted and the
+    # text rejects. `start` is past the text only when `end` is too, and that
+    # comparison has already returned `OutOfBounds`; `start == len` is a
+    # character boundary, so `fits` never delivers a span on which these three
+    # disagree. The same replacements at column 12, on `end`, are caught.
+    "view\\.rs:615:34: replace > with == in text_position_refusal",
+    "view\\.rs:615:34: replace > with >= in text_position_refusal",
+    # `NotCharBoundary` implies `start <= text.len()`, and `start == len` is a
+    # boundary, so `>`, `==`, and `>=` are all false for every refusal `fits`
+    # returns to this arm.
+    "view\\.rs:\\d+:\\d+: replace > with == in fit_placeholder",
+    "view\\.rs:\\d+:\\d+: replace > with >= in fit_placeholder",
+    # Adjacent line edits merge into one hunk, so successive hunk anchors differ
+    # by at least two. `anchor > previous + 1` and `anchor >= previous + 1`
+    # agree, and so does `anchor > previous` once `+ 1` becomes `* 1`.
+    "view\\.rs:\\d+:\\d+: replace > with >= in render_diff",
+    "view\\.rs:\\d+:\\d+: replace \\+ with \\* in render_diff",
+    # This anchor is compared, never printed. The previous hunk's anchor loses
+    # the same `+ 1`, and `first_b > first_a + 1` is what remains of
+    # `anchor > previous + 1` on either side; the merge gap makes that predicate
+    # unchanged. The other `+` to `*` replacements in `hunk_rows` are caught.
+    "view\\.rs:912:24: replace \\+ with \\* in hunk_rows",
+    # Dividing by one yields `end`, the exclusive end, instead of the last
+    # included byte. Those offsets sit on different lines only when that byte is
+    # a newline, which is the case the next branch already extends by one line.
+    # The mutant counts that line as its end and the extend counts one past it;
+    # the extra line is unchanged and the suffix trim drops it. The same
+    # replacement one line later is caught.
+    "view\\.rs:983:53: replace - with / in touched_lines",
+    # A newline always records a following line start, so the line that holds
+    # one is never the last, and `next == line_count` does not occur. `<` and
+    # `<=` agree.
+    "view\\.rs:\\d+:\\d+: replace < with <= in touched_lines",
 ]
