@@ -386,7 +386,9 @@ terminator (§4.8), and outside a script region it is an unknown
 
 `=` and `==` are two spellings of the one equality token; `!=` and
 `<>` of the one disequality token — the tree preserves which was
-written, and the token kind is the same. Maximal munch resolves every
+written, and the token kind is the same. `==` in an error-free
+statement is the hint `syntax::non-canonical-spelling` (syntax design
+§7); `=` is the canonical spelling. Maximal munch resolves every
 adjacency: `***` is `**` `*`, `...` is `..` `.`, `:-` and `:~` win
 over `:`. `!` and `$` appear in no rule alone — outside strings,
 comments, script regions, and theory expressions (where `!` is

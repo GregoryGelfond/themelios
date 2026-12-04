@@ -1351,7 +1351,7 @@ impl ToDiagnostic for SyntaxError { /* §7.3 */ }
 
 /// The closed roster of what can go wrong, each with its typed payload.
 /// Declared in the order a parse meets them: lexical, then structural,
-/// then the restrictions, then the warnings.
+/// then the restrictions, then the warnings, then the hints.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum SyntaxErrorKind {
     // lexical — one per ERROR token (§4.5)
@@ -1371,7 +1371,13 @@ pub enum SyntaxErrorKind {
     FormNotAllowedHere { form: RestrictedForm, context: Restriction },
     // warnings
     MisplacedDocComment { reason: MisplacedDoc },
+    // hints
+    NonCanonicalSpelling { spelling: Synonym },
 }
+
+/// A spelling the canonical table records. v1 flags `DoubleEquals`
+/// (`==`) only; later synonyms are new variants, not new identities.
+pub enum Synonym { DoubleEquals }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum StringDefect { RawLineBreak, InvalidEscape(char), Unterminated }
@@ -1471,7 +1477,7 @@ the fragment entries carry after their construct (§6.1).
 Every kind lowers to exactly one identity in the `syntax` namespace and
 one severity, both fixed by Appendix B and held by a snapshot of the
 complete table (base §6.1's discipline): an identity, once shipped, is
-stable, and renaming is a visible breaking change. Thirteen identities
+stable, and renaming is a visible breaking change. Fourteen identities
 serve the whole roster because richness lives in the typed payload and
 in the derived helps, not in the identity: `unexpected-token` is one
 identity whether the expected set holds a dot or a whole class, and a
@@ -1480,7 +1486,12 @@ same identity — a trailing comma in an argument list, a `?` at the end of a
 clingo-dialect input, a numeral with a leading zero, an empty-conditioned
 head element before `|` (grammar §5.5's stated hole, with the help
 "write `;` here") — not a new name. The known mistake is on the value, not
-inferred at rendering, so the view derives and never decides.
+inferred at rendering, so the view derives and never decides. The hint
+`non-canonical-spelling` is the one identity of severity hint: its
+payload is `Synonym`, and v1 fires on `==` in an error-free statement,
+with one machine-applicable suggestion that writes `=`. Later synonyms
+are new `Synonym` variants, not new identities. `<>` is not in the v1
+trigger.
 
 ### 7.3 Lowering and the messages
 
@@ -3075,6 +3086,7 @@ the typed kind each lowers from (§7.1).
 | `syntax::token-source-breach` | error | `TokenSourceBreach` |
 | `syntax::form-not-allowed-here` | error | `FormNotAllowedHere` |
 | `syntax::misplaced-doc-comment` | warning | `MisplacedDocComment` |
+| `syntax::non-canonical-spelling` | hint | `NonCanonicalSpelling` |
 
 ## Revisions
 

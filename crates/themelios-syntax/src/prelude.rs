@@ -57,7 +57,7 @@ pub use crate::attach::{
 pub use crate::base;
 pub use crate::diagnostic::{
     Expected, ExpectedSet, GrammarWord, KnownMistake, MisplacedDoc, Related, RelatedLocus,
-    RestrictedForm, Restriction, SourceBreach, StringDefect, SyntaxClass, SyntaxError,
+    RestrictedForm, Restriction, SourceBreach, StringDefect, Synonym, SyntaxClass, SyntaxError,
     SyntaxErrorKind,
 };
 pub use crate::dialect::Dialect;

@@ -1,0 +1,11 @@
+hint[syntax::non-canonical-spelling]: `==` is a second spelling of `=`
+ --> input.lp:1:7
+  |
+1 | p :- X==1, q(X).
+  |       ^^ `=` is the canonical spelling
+  = note: clingo reads `==` and `=` as one operator, and ASP-Core-2 has only `=`
+  = help: write `=`
+  |
+1 - p :- X==1, q(X).
+1 + p :- X=1, q(X).
+

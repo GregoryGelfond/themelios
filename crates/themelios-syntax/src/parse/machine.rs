@@ -5,21 +5,24 @@
 //! loops. The families — terms, statements, theory — extend this type
 //! in their own files.
 
-use rowan::Language;
+use rowan::{Language, NodeOrToken};
 
 use super::builder::{Checkpoint, GreenBuilder};
 use super::terms::Frame;
+use themelios_base::diagnostic::Severity;
+use themelios_base::source::SourceId;
 use themelios_base::span::{ByteOffset, Location, Span};
 
 use crate::ast;
 use crate::diagnostic::{
     Expected, ExpectedSet, KnownMistake, MisplacedDoc, Related, RelatedLocus, SourceBreach,
-    SyntaxClass, SyntaxError, SyntaxErrorKind,
+    Synonym, SyntaxClass, SyntaxError, SyntaxErrorKind,
 };
 use crate::dialect::Dialect;
+use crate::fusion::lex_mode_of;
 use crate::lexer::classify_error;
 use crate::token::{LexMode, Token, TokenSource};
-use crate::tree::{Asp, SyntaxKind};
+use crate::tree::{Asp, SyntaxKind, SyntaxNode, SyntaxToken, span_of};
 
 use super::{EntryPoint, Parse};
 
@@ -766,7 +769,10 @@ impl<'s, S: TokenSource> Parser<'s, S> {
             dialect,
             ..
         } = self;
-        Parse::new(builder.finish(), diagnostics, source.id(), dialect, entry)
+        let green = builder.finish();
+        let root = crate::tree::SyntaxNode::new_root(green.clone());
+        let diagnostics = non_canonical_spellings(&root, diagnostics, source.id());
+        Parse::new(green, diagnostics, source.id(), dialect, entry)
     }
 
     /// The program entry (docs/design/syntax.md §6.1, §6.3).
@@ -972,4 +978,76 @@ impl<'s, S: TokenSource> Parser<'s, S> {
         };
         self.term(context);
     }
+}
+
+/// Hints for `==` in an error-free statement, appended after the
+/// parser's own diagnostics so `Parse::diagnostics` keeps production
+/// order (docs/design/syntax.md §7). One pass over the tokens.
+fn non_canonical_spellings(
+    root: &SyntaxNode,
+    mut diagnostics: Vec<SyntaxError>,
+    source: SourceId,
+) -> Vec<SyntaxError> {
+    let hints: Vec<SyntaxError> = root
+        .descendants_with_tokens()
+        .filter_map(NodeOrToken::into_token)
+        .filter(is_double_equals)
+        .filter(|token| statement_accepts_a_hint(token, &diagnostics))
+        .map(|token| {
+            SyntaxError::new(
+                SyntaxErrorKind::NonCanonicalSpelling {
+                    spelling: Synonym::DoubleEquals,
+                },
+                Location {
+                    source,
+                    span: span_of(token.text_range()),
+                },
+            )
+        })
+        .collect();
+    diagnostics.extend(hints);
+    diagnostics
+}
+
+/// An `EQ` token whose text is `==`, lexed in normal mode. In theory
+/// mode `==` is a `THEORY_OP`, so the kind check is the real filter and
+/// the mode check is the guard.
+fn is_double_equals(token: &SyntaxToken) -> bool {
+    token.kind() == SyntaxKind::EQ && token.text() == "==" && lex_mode_of(token) == LexMode::Normal
+}
+
+/// The token's statement has no `ERROR` node and no error diagnostic
+/// whose primary span meets the statement.
+fn statement_accepts_a_hint(token: &SyntaxToken, diagnostics: &[SyntaxError]) -> bool {
+    let statement = enclosing_statement(token);
+    if statement
+        .descendants()
+        .any(|node| node.kind() == SyntaxKind::ERROR)
+    {
+        return false;
+    }
+    let span = span_of(statement.text_range());
+    !diagnostics.iter().any(|diagnostic| {
+        diagnostic.severity() == Severity::Error && spans_meet(diagnostic.primary().span, span)
+    })
+}
+
+/// The ancestor that is a direct child of the root, or the root when
+/// the token sits directly under it (a fragment).
+fn enclosing_statement(token: &SyntaxToken) -> SyntaxNode {
+    // A token walked from the tree has a parent: the root is a node.
+    let mut node = token
+        .parent()
+        .expect("a token walked from the tree has a parent");
+    while let Some(parent) = node.parent() {
+        if parent.parent().is_none() {
+            return node;
+        }
+        node = parent;
+    }
+    node
+}
+
+fn spans_meet(left: Span, right: Span) -> bool {
+    left.start() < right.end() && right.start() < left.end()
 }

@@ -236,6 +236,34 @@ fn known_mistake_empty_condition_before_comma() {
 }
 
 #[test]
+fn non_canonical_double_equals() {
+    diag("non-canonical-double-equals", "p(X) :- q(X), X == 1.\n");
+}
+
+#[test]
+fn non_canonical_const() {
+    diag("non-canonical-const", "#const n == 3.\n");
+}
+
+#[test]
+fn non_canonical_aggregate_guard() {
+    diag(
+        "non-canonical-aggregate",
+        "q :- #count { X : p(X) } == 3.\n",
+    );
+}
+
+#[test]
+fn non_canonical_abutting() {
+    diag("non-canonical-abutting", "p :- X==1, q(X).\n");
+}
+
+#[test]
+fn theory_guard_double_equals_is_not_a_hint() {
+    diag("non-canonical-theory-guard", "&sum { x } == 1.\n");
+}
+
+#[test]
 fn known_mistake_heuristic_needs_annotation() {
     diag("hint-heuristic-annotation", "#heuristic a : b.\n");
 }

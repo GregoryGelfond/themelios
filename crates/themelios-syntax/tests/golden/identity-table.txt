@@ -11,3 +11,4 @@ syntax::aspif-input error
 syntax::token-source-breach error
 syntax::form-not-allowed-here error
 syntax::misplaced-doc-comment warning
+syntax::non-canonical-spelling hint

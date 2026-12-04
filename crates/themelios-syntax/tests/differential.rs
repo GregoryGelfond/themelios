@@ -15,12 +15,16 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde_json::Value;
+use themelios_base::diagnostic::ToDiagnostic;
 use themelios_base::source::{Source, SourceId};
+use themelios_base::span::Span;
 use themelios_syntax::ast::{self, Statement};
 use themelios_syntax::dialect::Dialect;
 use themelios_syntax::parse::{Parse, parse};
+use themelios_syntax::diagnostic::{Synonym, SyntaxErrorKind};
 
 /// The pin (docs/grammar.md §3).
 const AUTHORITY_VERSION: &str = "5.8.2";
@@ -555,4 +559,94 @@ fn differential_the_query_mark_seeds_agree_with_the_authority() {
             "{seed:?}: membership disagrees with the authority"
         );
     }
+}
+
+/// `clingo --text` prints one program for a text and for the same text
+/// with every hinted `==` repaired to `=`. The authority reads them as
+/// one operator (docs/grammar.md §4.6).
+#[test]
+fn differential_double_equals_prints_as_its_canonical_spelling() {
+    let mut programs = vec![
+        "p(X) :- q(X), X == 1.\n".to_owned(),
+        "#const n == 3.\n".to_owned(),
+        "q :- #count { X : p(X) } == 3.\n".to_owned(),
+        "p :- X==1, q(X).\n".to_owned(),
+    ];
+    for path in inputs() {
+        let text = fs::read_to_string(&path).expect("corpus file reads");
+        if !text.contains("==") {
+            continue;
+        }
+        let source = Source::new(SourceId::new(0), text.clone()).expect("admits");
+        let parse = parse(&source, Dialect::Clingo);
+        if parse.has_errors() || spelling_edits(&parse).is_empty() {
+            continue;
+        }
+        programs.push(text);
+    }
+    assert!(programs.len() > 4, "the corpus adds an error-free `==`");
+    for program in &programs {
+        let source = Source::new(SourceId::new(0), program.clone()).expect("admits");
+        let parse = parse(&source, Dialect::Clingo);
+        let fixed = apply_edits(program, &spelling_edits(&parse));
+        assert_eq!(
+            printed_by_clingo(program),
+            printed_by_clingo(&fixed),
+            "{program:?}"
+        );
+    }
+}
+
+fn spelling_edits(parse: &Parse<ast::Program>) -> Vec<(Span, String)> {
+    let mut edits = Vec::new();
+    for diagnostic in parse.diagnostics() {
+        if !matches!(
+            diagnostic.kind(),
+            SyntaxErrorKind::NonCanonicalSpelling {
+                spelling: Synonym::DoubleEquals,
+            }
+        ) {
+            continue;
+        }
+        for suggestion in diagnostic.to_diagnostic().suggestions() {
+            for edit in suggestion.edits() {
+                edits.push((edit.location.span, edit.replacement.clone()));
+            }
+        }
+    }
+    edits
+}
+
+fn apply_edits(text: &str, edits: &[(Span, String)]) -> String {
+    let mut ordered = edits.to_vec();
+    ordered.sort_by_key(|(span, _)| std::cmp::Reverse(span.start().get()));
+    let mut out = text.to_owned();
+    for (span, replacement) in ordered {
+        let start = usize::try_from(span.start().get()).expect("offset fits");
+        let end = usize::try_from(span.end().get()).expect("offset fits");
+        out.replace_range(start..end, &replacement);
+    }
+    out
+}
+
+fn printed_by_clingo(program: &str) -> String {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let path = std::env::temp_dir().join(format!(
+        "themelios-hint-{}-{}.lp",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    fs::write(&path, program).expect("the temporary program writes");
+    let output = Command::new("clingo")
+        .arg("--text")
+        .arg(&path)
+        .output()
+        .expect("clingo runs: run this harness through `pixi run differential`");
+    let _ = fs::remove_file(&path);
+    assert!(
+        output.status.success(),
+        "clingo --text failed:\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8(output.stdout).expect("clingo prints utf-8")
 }

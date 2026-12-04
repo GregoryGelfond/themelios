@@ -59,11 +59,13 @@ impl fmt::Display for DiagnosticId {
 /// worst-first sorting is descending order (base.md §6.2).
 ///
 /// Closed is the contract: consumers match exhaustively on the
-/// specification's own trichotomy, and admitting a later severity is
+/// specification's four severities, and admitting a later severity is
 /// a breaking change through every such match — the tradeoff base.md
 /// §6.2 rules, with its argument.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Severity {
+    /// A finding on input the language accepts. The least severe.
+    Hint,
     /// Informational, and a real standalone severity — a solver
     /// frontend ships its engine's informational class as its own
     /// face — not merely an attachment role.
@@ -79,6 +81,7 @@ impl fmt::Display for Severity {
     /// type, stable (base.md §8.5).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let word = match self {
+            Severity::Hint => "hint",
             Severity::Note => "note",
             Severity::Warning => "warning",
             Severity::Error => "error",
@@ -304,20 +307,32 @@ mod tests {
 
     #[test]
     fn severity_declares_least_severe_first() {
+        assert!(Severity::Hint < Severity::Note);
         assert!(Severity::Note < Severity::Warning);
         assert!(Severity::Warning < Severity::Error);
         // Worst-first sorting is therefore descending order.
-        let mut severities = [Severity::Warning, Severity::Error, Severity::Note];
+        let mut severities = [
+            Severity::Warning,
+            Severity::Error,
+            Severity::Note,
+            Severity::Hint,
+        ];
         severities.sort_by(|a, b| b.cmp(a));
         assert_eq!(
             severities,
-            [Severity::Error, Severity::Warning, Severity::Note]
+            [
+                Severity::Error,
+                Severity::Warning,
+                Severity::Note,
+                Severity::Hint
+            ]
         );
     }
 
     #[test]
     fn severity_renders_lowercase() {
         // Contract, stable (base.md §8.5).
+        assert_eq!(Severity::Hint.to_string(), "hint");
         assert_eq!(Severity::Note.to_string(), "note");
         assert_eq!(Severity::Warning.to_string(), "warning");
         assert_eq!(Severity::Error.to_string(), "error");

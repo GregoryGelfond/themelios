@@ -7,7 +7,9 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
-use themelios_base::diagnostic::{Diagnostic, DiagnosticId, Label, Severity, ToDiagnostic};
+use themelios_base::diagnostic::{
+    Applicability, Diagnostic, DiagnosticId, Edit, Label, Severity, Suggestion, ToDiagnostic,
+};
 use themelios_base::span::{ByteOffset, Location};
 
 use crate::dialect::Dialect;
@@ -126,7 +128,7 @@ pub enum RelatedLocus {
 
 /// The closed roster of what can go wrong, each with its typed payload.
 /// Declared in the order a parse meets them: lexical, then structural,
-/// then the restrictions, then the warnings.
+/// then the restrictions, then the warnings, then the hints.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum SyntaxErrorKind {
     /// Characters that begin no token, one run (syntax.md §4.5).
@@ -186,6 +188,20 @@ pub enum SyntaxErrorKind {
         /// Why it documents nothing.
         reason: MisplacedDoc,
     },
+    /// A second spelling of a canonical token, on input the language
+    /// accepts (syntax.md §11.3). v1 flags `==` only.
+    NonCanonicalSpelling {
+        /// Which spelling was written.
+        spelling: Synonym,
+    },
+}
+
+/// A spelling the canonical table records. v1 has `==`; later synonyms
+/// are new variants here, not new identities (syntax.md §7.2).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Synonym {
+    /// `==`, the second spelling of `=`.
+    DoubleEquals,
 }
 
 /// What broke a string literal.
@@ -406,15 +422,29 @@ impl SyntaxErrorKind {
             SyntaxErrorKind::TokenSourceBreach { .. } => "token-source-breach",
             SyntaxErrorKind::FormNotAllowedHere { .. } => "form-not-allowed-here",
             SyntaxErrorKind::MisplacedDocComment { .. } => "misplaced-doc-comment",
+            SyntaxErrorKind::NonCanonicalSpelling { .. } => "non-canonical-spelling",
         };
         DiagnosticId::new(NAMESPACE, name)
     }
 
-    /// The severity (Appendix B): every kind an error but the doc warning.
+    /// The severity (Appendix B). Every arm is named, so a new kind
+    /// cannot become an error by omission.
     fn severity(&self) -> Severity {
         match self {
             SyntaxErrorKind::MisplacedDocComment { .. } => Severity::Warning,
-            _ => Severity::Error,
+            SyntaxErrorKind::NonCanonicalSpelling { .. } => Severity::Hint,
+            SyntaxErrorKind::UnexpectedCharacters
+            | SyntaxErrorKind::UnknownHashWord
+            | SyntaxErrorKind::MalformedString { .. }
+            | SyntaxErrorKind::UnterminatedBlockComment
+            | SyntaxErrorKind::UnterminatedScript
+            | SyntaxErrorKind::AnonymousInTheoryExpression
+            | SyntaxErrorKind::UnexpectedToken { .. }
+            | SyntaxErrorKind::UnexpectedEndOfInput { .. }
+            | SyntaxErrorKind::NestingTooDeep { .. }
+            | SyntaxErrorKind::AspifInput
+            | SyntaxErrorKind::TokenSourceBreach { .. }
+            | SyntaxErrorKind::FormNotAllowedHere { .. } => Severity::Error,
         }
     }
 
@@ -494,6 +524,9 @@ impl SyntaxErrorKind {
             SyntaxErrorKind::MisplacedDocComment {
                 reason: MisplacedDoc::InsideStatement,
             } => "doc comment inside a statement".to_owned(),
+            SyntaxErrorKind::NonCanonicalSpelling {
+                spelling: Synonym::DoubleEquals,
+            } => "`==` is a second spelling of `=`".to_owned(),
         }
     }
 
@@ -522,6 +555,9 @@ impl SyntaxErrorKind {
                 SyntaxErrorKind::TokenSourceBreach { .. } => "here",
                 SyntaxErrorKind::FormNotAllowedHere { .. } => "not allowed here",
                 SyntaxErrorKind::MisplacedDocComment { .. } => "a plain comment here",
+                SyntaxErrorKind::NonCanonicalSpelling {
+                    spelling: Synonym::DoubleEquals,
+                } => "`=` is the canonical spelling",
             }
             .to_owned(),
         )
@@ -545,7 +581,20 @@ impl SyntaxErrorKind {
             SyntaxErrorKind::MisplacedDocComment { .. } => vec![
                 "a `%!` line documents the statement that follows it; the program is unchanged".to_owned(),
             ],
-            _ => Vec::new(),
+            SyntaxErrorKind::NonCanonicalSpelling {
+                spelling: Synonym::DoubleEquals,
+            } => vec![
+                "clingo reads `==` and `=` as one operator, and ASP-Core-2 has only `=`".to_owned(),
+            ],
+            SyntaxErrorKind::UnexpectedCharacters
+            | SyntaxErrorKind::MalformedString { .. }
+            | SyntaxErrorKind::UnterminatedScript
+            | SyntaxErrorKind::AnonymousInTheoryExpression
+            | SyntaxErrorKind::UnexpectedToken { .. }
+            | SyntaxErrorKind::UnexpectedEndOfInput { .. }
+            | SyntaxErrorKind::NestingTooDeep { .. }
+            | SyntaxErrorKind::TokenSourceBreach { .. }
+            | SyntaxErrorKind::FormNotAllowedHere { .. } => Vec::new(),
         }
     }
 
@@ -755,7 +804,34 @@ impl ToDiagnostic for SyntaxError {
         for help in self.kind.helps() {
             diagnostic = diagnostic.with_help(help);
         }
+        if let Some(suggestion) = self.kind.suggestion(self.primary) {
+            diagnostic = diagnostic.with_suggestion(suggestion);
+        }
         diagnostic
+    }
+}
+
+impl SyntaxErrorKind {
+    /// The suggestion the kind carries, if a fix is known. `new` cannot
+    /// refuse these inputs — one non-empty message, one edit — and a
+    /// refusal emits the diagnostic without a suggestion rather than
+    /// panicking (base.md §6.6).
+    fn suggestion(&self, primary: Location) -> Option<Suggestion> {
+        let replacement = match self {
+            SyntaxErrorKind::NonCanonicalSpelling {
+                spelling: Synonym::DoubleEquals,
+            } => "=",
+            _ => return None,
+        };
+        Suggestion::new(
+            "write `=`".to_owned(),
+            vec![Edit {
+                location: primary,
+                replacement: replacement.to_owned(),
+            }],
+            Applicability::MachineApplicable,
+        )
+        .ok()
     }
 }
 
@@ -816,6 +892,9 @@ mod tests {
             SyntaxErrorKind::MisplacedDocComment {
                 reason: MisplacedDoc::NoStatementFollows,
             },
+            SyntaxErrorKind::NonCanonicalSpelling {
+                spelling: Synonym::DoubleEquals,
+            },
         ]
     }
 
@@ -848,16 +927,57 @@ mod tests {
     }
 
     #[test]
-    fn only_the_doc_comment_warning_warns() {
+    fn each_kind_has_its_severity() {
         for kind in representatives() {
             let error = SyntaxError::new(kind.clone(), at(0, 1));
-            let expected = if matches!(kind, SyntaxErrorKind::MisplacedDocComment { .. }) {
-                Severity::Warning
-            } else {
-                Severity::Error
+            let expected = match &kind {
+                SyntaxErrorKind::MisplacedDocComment { .. } => Severity::Warning,
+                SyntaxErrorKind::NonCanonicalSpelling { .. } => Severity::Hint,
+                _ => Severity::Error,
             };
             assert_eq!(error.severity(), expected, "{kind:?}");
         }
+    }
+
+    #[test]
+    fn every_severity_is_accounted_for_in_the_shipped_table() {
+        use std::collections::BTreeSet;
+        let present: BTreeSet<Severity> = representatives()
+            .into_iter()
+            .map(|kind| SyntaxError::new(kind, at(0, 1)).severity())
+            .collect();
+        for severity in [
+            Severity::Hint,
+            Severity::Note,
+            Severity::Warning,
+            Severity::Error,
+        ] {
+            match severity {
+                // Note is the specification's informational class and has
+                // no syntax identity (base §6.2). A row here would be a
+                // producer the language does not have.
+                Severity::Note => assert!(!present.contains(&Severity::Note)),
+                other => assert!(present.contains(&other), "{other} has no shipped identity"),
+            }
+        }
+    }
+
+    #[test]
+    fn every_synonym_builds_its_suggestion() {
+        // The match is the roster: a new variant fails here until the
+        // test names the replacement it must build.
+        let spelling = Synonym::DoubleEquals;
+        let replacement = match spelling {
+            Synonym::DoubleEquals => "=",
+        };
+        let error = SyntaxError::new(SyntaxErrorKind::NonCanonicalSpelling { spelling }, at(0, 2));
+        let diagnostic = error.to_diagnostic();
+        assert_eq!(diagnostic.suggestions().len(), 1);
+        assert_eq!(
+            diagnostic.suggestions()[0].edits()[0].replacement,
+            replacement
+        );
+        assert!(diagnostic.helps().is_empty());
     }
 
     #[test]

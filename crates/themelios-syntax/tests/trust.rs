@@ -277,6 +277,7 @@ fn every_public_value_type_is_plain_data() {
     plain_data::<themelios_syntax::diagnostic::MisplacedDoc>();
     plain_data::<themelios_syntax::diagnostic::SourceBreach>();
     plain_data::<themelios_syntax::diagnostic::KnownMistake>();
+    plain_data::<themelios_syntax::diagnostic::Synonym>();
     plain_data::<themelios_syntax::diagnostic::Expected>();
     plain_data::<themelios_syntax::diagnostic::GrammarWord>();
     plain_data::<themelios_syntax::diagnostic::SyntaxClass>();

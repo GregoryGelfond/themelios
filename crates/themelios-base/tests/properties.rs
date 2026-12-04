@@ -438,7 +438,7 @@ mod human_totality {
         #[test]
         fn human_is_total(
             id_choice in 0usize..2,
-            severity_choice in 0usize..3,
+            severity_choice in 0usize..4,
             message in "[a-z ]{1,20}",
             primary in labels(),
             secondaries in proptest::collection::vec(labels(), 0..4),
@@ -462,6 +462,7 @@ mod human_totality {
             }
             let catalog = FacetDropping { inner, mask };
             let severity = [
+                Severity::Hint,
                 Severity::Note,
                 Severity::Warning,
                 Severity::Error,
@@ -534,14 +535,19 @@ mod canonical_order_law {
         (
             0u32..2,
             0u32..3,
-            0usize..3,
+            0usize..4,
             0usize..2,
             "[ab]{1,2}",
             proptest::collection::vec("[ab]{0,2}", 0..2),
             any::<bool>(),
         )
             .prop_map(|(source, start, severity, id, message, notes, with_fix)| {
-                let severity = [Severity::Note, Severity::Warning, Severity::Error][severity];
+                let severity = [
+                    Severity::Hint,
+                    Severity::Note,
+                    Severity::Warning,
+                    Severity::Error,
+                ][severity];
                 let id = [
                     DiagnosticId::new("syntax", "unexpected-token"),
                     DiagnosticId::new("program", "unknown-name"),
