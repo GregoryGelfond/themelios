@@ -770,8 +770,14 @@ impl<'s, S: TokenSource> Parser<'s, S> {
             ..
         } = self;
         let green = builder.finish();
-        let root = crate::tree::SyntaxNode::new_root(green.clone());
-        let diagnostics = non_canonical_spellings(&root, diagnostics, source.id());
+        // `==` is two bytes of the text. A text without them cannot hold
+        // the token, so the spelling scan — a second walk — is skipped.
+        let diagnostics = if source.text().contains("==") {
+            let root = crate::tree::SyntaxNode::new_root(green.clone());
+            non_canonical_spellings(&root, diagnostics, source.id())
+        } else {
+            diagnostics
+        };
         Parse::new(green, diagnostics, source.id(), dialect, entry)
     }
 
