@@ -211,9 +211,10 @@ When v1 is done, all of the following are true:
    unbounded-depth values have specified behavior; every public operation
    documents its failure semantics.
 9. **Diagnostics are a product, at rust-analyzer grade.** Every error,
-   warning, and note from every tier is a structured, typed value —
+   warning, note, and hint from every tier is a structured, typed value —
    precise spans, labeled primary and secondary locations, a stable
-   machine identity — with message quality held to the rust-analyzer bar,
+   machine identity, and suggested fixes where a fix is known — with
+   message quality held to the rust-analyzer bar,
    because a new solver fronted by this syntax tier ships these
    diagnostics as its own face. Rendering is derived, never primary: the
    same diagnostic value yields the human view, the editor-protocol

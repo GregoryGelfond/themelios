@@ -569,26 +569,27 @@ police tables it cannot see.
 /// Closed. Declared least-severe first, so Error is the maximum and
 /// worst-first sorting is descending order. Renders lowercase.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
-pub enum Severity { Note, Warning, Error }
+pub enum Severity { Hint, Note, Warning, Error }
 ```
 
-Exactly the specification's three words today (spec §2 item 9): `Note` is
-a real standalone severity — a solver frontend ships its engine's
-informational class as its own face — not merely an attachment role. An
-editor-protocol `Hint` is v1 scope: it joins as the least severe variant;
-its placement, its producers, and the specification's amendment are ruled
-in [ruling 0001](../rulings/0001-v1-suggestions-and-hint.md). This block is
-revised with the code that adds it.
+Exactly the specification's four words (spec §2 item 9). `Hint` is the
+least severe: a finding on input the language accepts. `Note` is a real
+standalone severity — a solver frontend ships its engine's informational
+class as its own face — not merely an attachment role. `Warning` is a
+finding short of refusal. `Error` refuses the input. Display renders
+`hint`, `note`, `warning`, and `error`. The first shipped `Hint` identity
+is ruled in [ruling 0001](../rulings/0001-v1-suggestions-and-hint.md) and
+lands with its producer.
 
 **Closedness is a ruled tradeoff, both sides on the page.** Closed buys
-every consumer exhaustive matching on the specification's own
-trichotomy. The price, accepted here: adding `Hint`, which ruling 0001
-puts in v1, is a new variant, a breaking change through every exhaustive
-match — which the pre-1.0 stability posture prices correctly (spec §13:
-stability is earned at consumer checkpoints, and this surface has not
-frozen). `#[non_exhaustive]` was considered and rejected: it would tax
-every consumer with a wildcard arm on a closed set to hedge a change
-that is made once and deliberately, and ruling 0001 is that change.
+every consumer exhaustive matching on the specification's four
+severities. The price, accepted here: a later severity is a new variant,
+a breaking change through every exhaustive match — which the pre-1.0
+stability posture prices correctly (spec §13: stability is earned at
+consumer checkpoints, and this surface has not frozen).
+`#[non_exhaustive]` was considered and rejected: it would tax every
+consumer with a wildcard arm on a closed set to hedge a change that is
+made deliberately.
 
 ### 6.3 Labels and attachments
 
@@ -610,7 +611,9 @@ meaning*: they read as narrative ("note: expected because of this", then
 "note: the statement began here"), the ordered half of the modeled-shape
 rule (§8.4). A single role-tagged list preserving note/help interleaving
 was considered and cut: interleaving is a distinction no consumer reads —
-rendering prints notes, then helps, the compiler convention.
+rendering prints notes, then helps, the compiler convention. A
+diagnostic also carries suggested fixes where a fix is known (spec §2
+item 9; [ruling 0001](../rulings/0001-v1-suggestions-and-hint.md)).
 
 ### 6.4 The Diagnostic
 
