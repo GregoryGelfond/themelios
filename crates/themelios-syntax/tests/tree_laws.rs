@@ -8,7 +8,6 @@
 //! law 2, whose placement rule no entry test holds over the whole
 //! corpus.
 
-use themelios_base::diagnostic::Severity;
 use themelios_base::source::{Source, SourceId};
 use themelios_syntax::diagnostic::SyntaxError;
 use themelios_syntax::dialect::Dialect;
@@ -230,12 +229,7 @@ fn every_prefix_of_a_member_at_a_token_boundary_is_error_free_or_incomplete() {
             let prefix_parse = parse(&prefix_source, dialect);
             checked += 1;
             if prefix_parse.has_errors() && !prefix_parse.is_incomplete() {
-                let ids: Vec<String> = prefix_parse
-                    .diagnostics()
-                    .iter()
-                    .filter(|d| d.severity() == Severity::Error)
-                    .map(|d| d.id().to_string())
-                    .collect();
+                let ids: Vec<String> = prefix_parse.errors().map(|d| d.id().to_string()).collect();
                 failures.push(format!(
                     "{name}: the {offset}-byte prefix is neither error-free nor incomplete: {ids:?}"
                 ));

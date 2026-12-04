@@ -10,7 +10,6 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use themelios_base::diagnostic::Severity;
 use themelios_base::source::{Source, SourceId};
 use themelios_syntax::dialect::Dialect;
 use themelios_syntax::parse::{MAX_TREE_DEPTH, parse};
@@ -143,12 +142,7 @@ fn every_input_parses_as_the_corpus_says() {
         if depth(&parse.syntax()) > MAX_TREE_DEPTH as usize {
             failures.push(format!("{name}: deeper than the bound"));
         }
-        let errors: BTreeSet<String> = parse
-            .diagnostics()
-            .iter()
-            .filter(|d| d.severity() == Severity::Error)
-            .map(|d| d.id().to_string())
-            .collect();
+        let errors: BTreeSet<String> = parse.errors().map(|d| d.id().to_string()).collect();
         if expected.member {
             if parse.has_errors() {
                 failures.push(format!("{name}: expected a member, found {errors:?}"));

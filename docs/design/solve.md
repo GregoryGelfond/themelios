@@ -1642,7 +1642,7 @@ two-doors study in `program.md` §7 (the raise, §8):
   possible. The core admits a parse once, through the raise (`program.md` §8): its lowering half keeps
   the statements in source order (`raise_occurrences`), and they are collected into the program they make
   (`program.md` §6.3). The admission rule is one rule, by severity: `Admitted::of` refuses a parse on any
-  error-severity diagnostic, with that side's whole batch — the parse's, which put it outside the
+  error-severity diagnostic (`Parse::errors()`), with that side's whole batch — the parse's, which put it outside the
   language, or else the raise's, every one of which is an error (`program.md` §8; the collection adds
   none), a repeated definition among them (`program.md` §6.3) — while a warning on either side, a
   misplaced doc comment say, neither refuses a parse nor rides in the `Admitted`, and stays on the

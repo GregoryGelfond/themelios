@@ -12,7 +12,7 @@
 
 use std::fmt;
 
-use themelios_base::diagnostic::{Diagnostic, Severity, ToDiagnostic};
+use themelios_base::diagnostic::{Diagnostic, ToDiagnostic};
 use themelios_program::program::PartKey;
 use themelios_program::provenance::WithProvenance;
 use themelios_program::raise::{LowerError, Occurrences, StatementOccurrence, raise_occurrences};
@@ -66,8 +66,8 @@ pub struct Admitted {
 }
 
 impl Admitted {
-    /// Admit a parse, or refuse it whole, by one rule of severity: with its
-    /// error-severity syntax diagnostics, or, the parse being in the language,
+    /// Admit a parse, or refuse it whole, by one rule of severity: with
+    /// [`Parse::errors`](themelios_syntax::parse::Parse::errors), or, the parse being in the language,
     /// with the raise's whole batch, every one an error — a repeated definition
     /// among them (docs/design/program.md §6.3). A warning neither refuses nor
     /// rides in the `Admitted`; it stays on the caller's `Parse`. Cost: the
@@ -75,12 +75,7 @@ impl Admitted {
     /// collections, and the set's collection from a clone of the occurrences —
     /// the statements held twice, in source order and as the set.
     pub fn of(parse: &Parse<ast::Program>) -> Result<Admitted, NotAdmitted> {
-        let syntax: Box<[SyntaxError]> = parse
-            .diagnostics()
-            .iter()
-            .filter(|diagnostic| diagnostic.severity() == Severity::Error)
-            .cloned()
-            .collect();
+        let syntax: Box<[SyntaxError]> = parse.errors().cloned().collect();
         if !syntax.is_empty() {
             return Err(NotAdmitted::Syntax(syntax));
         }

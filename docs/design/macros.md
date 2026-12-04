@@ -247,7 +247,9 @@ except the constructor calls it emits:
    variable would (a splice in a `#const` value, say). That view yields exactly
    the fragment's *structural* lowering diagnostics — a splice's runtime value
    cannot bear on a compile-time diagnostic, so the placeholder loses nothing.
-   Every diagnostic is re-emitted as a compile error at the **Rust span** the
+   Every error-severity syntax diagnostic — `Parse::errors()`, and no
+   second filter — and every lowering diagnostic is re-emitted as a
+   compile error at the **Rust span** the
    offending token came from (§9), the placeholder's span mapping back to its
    splice. A source text past base's coordinate limit (base §3) is itself a
    compile error. An input that would diagnose fails *at compile time*.

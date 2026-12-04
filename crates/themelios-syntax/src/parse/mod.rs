@@ -204,12 +204,21 @@ impl<T: AstNode<Language = Asp>> Parse<T> {
         &self.diagnostics
     }
 
+    /// The diagnostics of [`Severity::Error`], in the order
+    /// [`diagnostics`](Self::diagnostics) produced them. Warnings and
+    /// hints stay on `diagnostics`; a consumer that refuses the input
+    /// reads this and no other filter (docs/design/syntax.md §6).
+    /// Total, O(diagnostics).
+    pub fn errors(&self) -> impl Iterator<Item = &SyntaxError> {
+        self.diagnostics
+            .iter()
+            .filter(|diagnostic| diagnostic.severity() == Severity::Error)
+    }
+
     /// Any diagnostic of `Severity::Error`. Membership in the language
     /// (grammar §2) is exactly `!has_errors()`. Total, O(diagnostics).
     pub fn has_errors(&self) -> bool {
-        self.diagnostics
-            .iter()
-            .any(|d| d.severity() == Severity::Error)
+        self.errors().next().is_some()
     }
 
     /// The input ended before the construct did, and that is the only
@@ -217,9 +226,9 @@ impl<T: AstNode<Language = Asp>> Parse<T> {
     /// (docs/design/syntax.md §6.5). Total, O(diagnostics).
     pub fn is_incomplete(&self) -> bool {
         self.has_errors()
-            && self.diagnostics.iter().all(|d| {
-                d.severity() != Severity::Error || d.kind().is_incompleteness(self.dialect)
-            })
+            && self
+                .errors()
+                .all(|d| d.kind().is_incompleteness(self.dialect))
     }
 
     /// The identity of the source parsed. Total, O(1).
@@ -689,6 +698,32 @@ mod tests {
                 .iter()
                 .all(|d| d.severity() == Severity::Warning)
         );
+        assert_eq!(parse.errors().count(), 0);
+    }
+
+    #[test]
+    fn errors_are_the_error_severity_diagnostics_in_order() {
+        // A warning (the doc run no statement follows) beside lexical
+        // errors. `errors` keeps the errors, in the order `diagnostics`
+        // produced them, and drops the warning.
+        let source = admitted("%! a\n$$$\n");
+        let parse = parse(&source, Dialect::Clingo);
+        let error_ids: Vec<String> = parse.errors().map(|d| d.id().to_string()).collect();
+        assert!(
+            error_ids
+                .iter()
+                .all(|id| id == "syntax::unexpected-characters"),
+            "{error_ids:?}"
+        );
+        assert!(!error_ids.is_empty());
+        assert!(parse.errors().count() < parse.diagnostics().len());
+        let expected: Vec<String> = parse
+            .diagnostics()
+            .iter()
+            .filter(|d| d.id().to_string() == "syntax::unexpected-characters")
+            .map(|d| d.id().to_string())
+            .collect();
+        assert_eq!(error_ids, expected);
     }
 
     #[test]

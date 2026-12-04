@@ -11,7 +11,6 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use libfuzzer_sys::fuzz_target;
-use themelios_base::diagnostic::Severity;
 use themelios_base::line::PositionRefusal;
 use themelios_base::source::{Source, SourceId};
 use themelios_base::span::ByteOffset;
@@ -69,18 +68,10 @@ fn depth(root: &SyntaxNode) -> usize {
 fn holds<T: AstNode<Language = Asp>>(parse: &Parse<T>, text: &str) {
     assert_eq!(parse.syntax().text(), text);
     let _ = parse.tree();
-    let has_error = parse
-        .diagnostics()
-        .iter()
-        .any(|d| d.severity() == Severity::Error);
-    assert_eq!(parse.has_errors(), has_error);
+    assert_eq!(parse.has_errors(), parse.errors().next().is_some());
     if parse.is_incomplete() {
         assert!(parse.has_errors());
-        for diagnostic in parse
-            .diagnostics()
-            .iter()
-            .filter(|d| d.severity() == Severity::Error)
-        {
+        for diagnostic in parse.errors() {
             let name = diagnostic.id().name();
             assert!(
                 matches!(

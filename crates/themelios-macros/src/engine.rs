@@ -81,7 +81,7 @@ fn run_statement(input: TokenStream, entry: Entry, keyword: Option<&str>) -> Tok
     let parse = parse_statement_fragment(&source);
     let view = source.splice_free_view();
     let lowering = raise_statement(&parse_statement_fragment(&view)).1;
-    if let Some(errors) = emit_diagnostics(&source, parse.diagnostics(), &view, &lowering) {
+    if let Some(errors) = emit_diagnostics(&source, parse.errors(), &view, &lowering) {
         // The diagnostics are a sequence of `compile_error!(…);` statements; a construction
         // macro stands in expression position (`let r = fact!(…)`), so they are wrapped in a
         // block — one expression, no stray-`;` noise beside the real diagnostic (§9).
@@ -130,9 +130,7 @@ fn run_program(input: TokenStream) -> TokenStream {
     // The whole program is raised over the view for its lowering diagnostics — `raise`, the
     // program door (program §8), not `raise_statement` — its `Raised` read for the batch.
     let raised = raise(&parse_program_fragment(&view));
-    if let Some(errors) =
-        emit_diagnostics(&source, parse.diagnostics(), &view, raised.diagnostics())
-    {
+    if let Some(errors) = emit_diagnostics(&source, parse.errors(), &view, raised.diagnostics()) {
         return quote!({ #errors });
     }
     let program = parse.tree();

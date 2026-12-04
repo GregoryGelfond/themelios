@@ -756,6 +756,10 @@ impl<T: AstNode<Language = Asp>> Parse<T> {
     /// (§5.4); a batch consumer that wants the shared batch order sorts
     /// by base's `canonical_order` after lowering.
     pub fn diagnostics(&self) -> &[SyntaxError];
+    /// The diagnostics of `Severity::Error`, in `diagnostics` order.
+    /// Warnings and hints stay on `diagnostics`. The one filter a
+    /// consumer that refuses the input reads.
+    pub fn errors(&self) -> impl Iterator<Item = &SyntaxError>;
     /// Any diagnostic of `Severity::Error`. Membership in the language
     /// (grammar §2) is exactly `!has_errors()` (§6.5).
     pub fn has_errors(&self) -> bool;

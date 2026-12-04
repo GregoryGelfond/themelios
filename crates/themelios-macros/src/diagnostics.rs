@@ -35,12 +35,13 @@ use crate::source::MacroSource;
 /// themelios `Location` (§6). Emission order is the pipeline's: every syntax
 /// error, then every lowering one, as [`RaisedSource`](themelios_program::raise)
 /// merges them.
-pub(crate) fn emit_diagnostics(
+pub(crate) fn emit_diagnostics<'a>(
     source: &MacroSource,
-    syntax_errors: &[SyntaxError],
+    syntax_errors: impl IntoIterator<Item = &'a SyntaxError>,
     view: &MacroSource,
     lowering_errors: &[LowerError],
 ) -> Option<TokenStream> {
+    let syntax_errors: Vec<&SyntaxError> = syntax_errors.into_iter().collect();
     if syntax_errors.is_empty() && lowering_errors.is_empty() {
         return None;
     }
@@ -96,7 +97,10 @@ mod tests {
     use themelios_syntax::tree::{NodeOrToken, SyntaxNode};
 
     use super::*;
-    use crate::engine::parse_statement_fragment;
+    use themelios_program::raise::raise;
+    use themelios_syntax::base::diagnostic::{Severity, ToDiagnostic};
+
+    use crate::engine::{parse_program_fragment, parse_statement_fragment};
 
     /// The macro source `input` assembles to under the dialect (no leading
     /// keyword) — the token source a construction site hands the engine.
@@ -237,6 +241,42 @@ mod tests {
             emit_diagnostics(&src, real.diagnostics(), &view, &errors).is_none(),
             "a splice in a #const value is not itself an error"
         );
+    }
+
+    #[test]
+    fn a_fragment_with_double_equals_and_no_error_emits_nothing() {
+        let src = source("p(X) :- X == 1.");
+        let real = parse_statement_fragment(&src);
+        let view = src.splice_free_view();
+        assert!(
+            emit_diagnostics(&src, real.errors(), &view, &lowering(&src)).is_none(),
+            "`==` with no error is not a compile error"
+        );
+    }
+
+    #[test]
+    fn an_error_beside_a_non_error_emits_only_the_error() {
+        // One statement is broken; the other writes `==`. Today `==` is
+        // not a diagnostic. When it is a hint, `errors` still withholds
+        // it, and this assertion is the one that fails if a hint is
+        // re-emitted.
+        let src = source("p(1 2).\nq :- X == 1.");
+        let real = parse_program_fragment(&src);
+        let view = src.splice_free_view();
+        let lowered = raise(&parse_program_fragment(&view));
+        let stream = emit_diagnostics(&src, real.errors(), &view, lowered.diagnostics())
+            .expect("the broken statement is an error");
+        let rendered = stream.to_string();
+        assert!(rendered.contains("compile_error"));
+        for diagnostic in real.diagnostics() {
+            if diagnostic.severity() != Severity::Error {
+                let message = diagnostic.to_diagnostic().message().to_owned();
+                assert!(
+                    !rendered.contains(&message),
+                    "a non-error reached compile_error: {message}"
+                );
+            }
+        }
     }
 
     #[test]
