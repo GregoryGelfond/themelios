@@ -1682,6 +1682,43 @@ error[syntax::unexpected-token]: m
     }
 
     #[test]
+    fn an_inserted_middle_line_is_the_only_row() {
+        // A common prefix and a common suffix leave the inserted line
+        // between them. Both bounds of the suffix walk are in play:
+        // the old side is the shorter one.
+        let rendered = rendered_fix("a\nb\n", vec![edit_at(0, 3, "a\nX\nb")]);
+        let expected = "\
+error[syntax::unexpected-token]: m
+ --> demo.lp:1:1
+  |
+1 | a
+  | ^
+  = help: fix it
+  |
+2 + X
+";
+        assert_eq!(rendered, expected);
+    }
+
+    #[test]
+    fn a_deleted_middle_line_is_the_only_row() {
+        // The new side is the shorter one, so the suffix walk stops on
+        // its bound. Only the deleted line is printed.
+        let rendered = rendered_fix("a\nX\nb\n", vec![edit_at(0, 5, "a\nb")]);
+        let expected = "\
+error[syntax::unexpected-token]: m
+ --> demo.lp:1:1
+  |
+1 | a
+  | ^
+  = help: fix it
+  |
+2 - X
+";
+        assert_eq!(rendered, expected);
+    }
+
+    #[test]
     fn a_line_inserted_above_shifts_the_later_hunk() {
         // Replacing "a" with "a\nX" adds a line. The later hunk's new
         // line number follows that shift, and the untouched line between
