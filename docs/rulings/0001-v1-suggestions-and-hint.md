@@ -330,3 +330,4 @@ the design of record changes with the code ([CONTRIBUTING](../../CONTRIBUTING.md
    the `Hint` variant does not land, by the producer rule above.
 3. **The exact human-view layout of a suggestion** is settled by its goldens in the implementation pull
    request and is reviewed there; this ruling fixes the content, not the columns.
+4. **A recorded exception to the quotation rule.** [AGENTS.md](../../AGENTS.md#standing-bar) quotes Gregory's 9:05 and 9:07 AM standing-bar statements outside a ruling's Decision section, which the [rulings README](README.md) otherwise forbids. The exception stands until he decides whether those quotations stay or become a paraphrase pointing to a ruling; that question is with him. Until then, no other document outside `docs/rulings/` adds a quotation of him.
