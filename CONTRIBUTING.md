@@ -1,6 +1,6 @@
 # Contributing to themelios
 
-Start with the examples in the [README](README.md). Then read the specification, [`docs/specification.md`](docs/specification.md), and the design of record for the tier you are changing, alongside the grammar of record, [`docs/grammar.md`](docs/grammar.md). [`docs/design/`](docs/design/) holds a design for each tier: base, syntax, program, analysis, macros, solve, and query. Until the manual lands, the designs are the reader's path; this file is the standard the work is held to.
+Start with the examples in the [README](README.md). Then read the specification, [`docs/specification.md`](docs/specification.md), and the design of record for the tier you are changing, alongside the grammar of record, [`docs/grammar.md`](docs/grammar.md). [`docs/design/`](docs/design/) holds a design for each tier: base, syntax, program, analysis, macros, solve, and query. [`docs/rulings/`](docs/rulings/) records the standing design decisions that govern them. Until the manual lands, the designs are the reader's path; this file is the standard the work is held to.
 
 themelios is the foundation for Answer Set Programming in Rust, and only that. It reads, represents, analyzes, and builds ASP programs, and it defines the contract a solving engine implements. It ships no engine of its own: an engine enters as a backend behind that contract. It is a library throughout. There is no binary, and each tier is a crate a client composes. The MIT license names Gregory Gelfond.
 
