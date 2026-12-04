@@ -17,8 +17,8 @@
 use super::builder::Checkpoint;
 
 use crate::diagnostic::{
-    Expected, Hint, Related, RelatedLocus, RestrictedForm, Restriction, SyntaxClass, SyntaxError,
-    SyntaxErrorKind,
+    Expected, KnownMistake, Related, RelatedLocus, RestrictedForm, Restriction, SyntaxClass,
+    SyntaxError, SyntaxErrorKind,
 };
 use crate::dialect::Dialect;
 use crate::token::TokenSource;
@@ -639,16 +639,16 @@ impl<S: TokenSource> Parser<'_, S> {
             }
             kind => {
                 let frame = &frames[top];
-                let hint = if kind == SyntaxKind::EOF
+                let mistake = if kind == SyntaxKind::EOF
                     && last_operator == Some(SyntaxKind::QUESTION)
                     && self.dialect() == Dialect::Clingo
                 {
-                    Some(Hint::QueryMarkNeedsAspCore2)
+                    Some(KnownMistake::QueryMarkNeedsAspCore2)
                 } else if kind == SyntaxKind::R_PAREN
                     && frame.shape == Shape::Arguments
                     && frame.after_comma
                 {
-                    Some(Hint::TrailingCommaInArguments)
+                    Some(KnownMistake::TrailingCommaInArguments)
                 } else {
                     None
                 };
@@ -658,10 +658,10 @@ impl<S: TokenSource> Parser<'_, S> {
                     // frame's closer or separator acts on the frame and not
                     // on the still-open run (docs/design/syntax.md §6.2).
                     self.complete_operand(&mut frames[top]);
-                    self.unexpected(expected(&[Expected::Class(SyntaxClass::Term)]), hint);
+                    self.unexpected(expected(&[Expected::Class(SyntaxClass::Term)]), mistake);
                     Next::Operator
                 } else {
-                    self.wrap_unexpected(expected(&[Expected::Class(SyntaxClass::Term)]), hint);
+                    self.wrap_unexpected(expected(&[Expected::Class(SyntaxClass::Term)]), mistake);
                     Next::Operand
                 }
             }
@@ -973,7 +973,7 @@ impl<S: TokenSource> Parser<'_, S> {
 
 #[cfg(test)]
 mod tests {
-    use crate::diagnostic::{Hint, RestrictedForm, Restriction, SyntaxErrorKind};
+    use crate::diagnostic::{KnownMistake, RestrictedForm, Restriction, SyntaxErrorKind};
     use crate::dialect::Dialect;
     use crate::lexer::Lexer;
     use crate::parse::{MAX_TREE_DEPTH, NestingLimit, parse_term, parse_term_value};
@@ -1191,7 +1191,7 @@ mod tests {
     }
 
     #[test]
-    fn a_trailing_comma_in_arguments_is_diagnosed_with_its_hint() {
+    fn a_trailing_comma_in_arguments_is_diagnosed_with_its_mistake() {
         assert_eq!(
             term("f(a,)"),
             "(FUNCTION_TERM f (ARGUMENTS ( (TUPLE (CONSTANT_TERM a) ,) )))"
@@ -1202,7 +1202,7 @@ mod tests {
             &kinds[0],
             SyntaxErrorKind::UnexpectedToken {
                 found: SyntaxKind::R_PAREN,
-                hint: Some(Hint::TrailingCommaInArguments),
+                mistake: Some(KnownMistake::TrailingCommaInArguments),
                 ..
             }
         ));
@@ -1258,12 +1258,12 @@ mod tests {
         assert_eq!(term("1 +"), "(BINARY_TERM (CONSTANT_TERM 1) +)");
         assert!(matches!(
             diagnostics("1 +").as_slice(),
-            [SyntaxErrorKind::UnexpectedEndOfInput { hint: None, .. }]
+            [SyntaxErrorKind::UnexpectedEndOfInput { mistake: None, .. }]
         ));
     }
 
     #[test]
-    fn adjacent_numerals_carry_the_leading_zero_hint() {
+    fn adjacent_numerals_carry_the_leading_zero_mistake() {
         // At the base the term ends at the first numeral; the fragment
         // wraps the rest, and the diagnostic at the second numeral names
         // the mistake.
@@ -1273,7 +1273,7 @@ mod tests {
         assert!(matches!(
             &kinds[0],
             SyntaxErrorKind::UnexpectedToken {
-                hint: Some(Hint::LeadingZeroNumeral),
+                mistake: Some(KnownMistake::LeadingZeroNumeral),
                 ..
             }
         ));
@@ -1285,14 +1285,14 @@ mod tests {
         assert!(diagnostics("f(007)").iter().all(|kind| matches!(
             kind,
             SyntaxErrorKind::UnexpectedToken {
-                hint: Some(Hint::LeadingZeroNumeral),
+                mistake: Some(KnownMistake::LeadingZeroNumeral),
                 ..
             }
         )));
         assert!(
             diagnostics("0 7")
                 .iter()
-                .all(|kind| matches!(kind, SyntaxErrorKind::UnexpectedToken { hint: None, .. }))
+                .all(|kind| matches!(kind, SyntaxErrorKind::UnexpectedToken { mistake: None, .. }))
         );
     }
 
@@ -1307,7 +1307,7 @@ mod tests {
         assert!(matches!(
             clingo.diagnostics()[0].kind(),
             SyntaxErrorKind::UnexpectedEndOfInput {
-                hint: Some(Hint::QueryMarkNeedsAspCore2),
+                mistake: Some(KnownMistake::QueryMarkNeedsAspCore2),
                 ..
             }
         ));

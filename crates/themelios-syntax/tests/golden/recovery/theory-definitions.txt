@@ -50,8 +50,8 @@ PROGRAM@0..56
     DOT@54..55 "."
   WHITESPACE@55..56 "\n"
 
-syntax::unexpected-token: UnexpectedToken { expected: {Token(SEMICOLON), Token(R_BRACE), Word(Unary), Word(Binary)}, found: IDENT, hint: None }
-syntax::unexpected-token: UnexpectedToken { expected: {Token(NUMBER), Token(COMMA), Token(COLON), Word(Unary), Word(Binary), Class(TheoryOperator)}, found: SEMICOLON, hint: None }
-syntax::unexpected-token: UnexpectedToken { expected: {Token(NUMBER), Token(COMMA), Word(Unary), Word(Binary)}, found: R_BRACE, hint: None }
-syntax::unexpected-token: UnexpectedToken { expected: {Token(SEMICOLON), Word(Head), Word(Body), Word(Any), Word(Directive)}, found: IDENT, hint: None }
-syntax::unexpected-token: UnexpectedToken { expected: {Token(L_BRACE)}, found: R_BRACE, hint: None }
+syntax::unexpected-token: UnexpectedToken { expected: {Token(SEMICOLON), Token(R_BRACE), Word(Unary), Word(Binary)}, found: IDENT, mistake: None }
+syntax::unexpected-token: UnexpectedToken { expected: {Token(NUMBER), Token(COMMA), Token(COLON), Word(Unary), Word(Binary), Class(TheoryOperator)}, found: SEMICOLON, mistake: None }
+syntax::unexpected-token: UnexpectedToken { expected: {Token(NUMBER), Token(COMMA), Word(Unary), Word(Binary)}, found: R_BRACE, mistake: None }
+syntax::unexpected-token: UnexpectedToken { expected: {Token(SEMICOLON), Word(Head), Word(Body), Word(Any), Word(Directive)}, found: IDENT, mistake: None }
+syntax::unexpected-token: UnexpectedToken { expected: {Token(L_BRACE)}, found: R_BRACE, mistake: None }

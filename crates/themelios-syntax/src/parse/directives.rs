@@ -4,7 +4,7 @@
 
 use super::builder::Checkpoint;
 
-use crate::diagnostic::{Expected, GrammarWord, Hint, SyntaxClass};
+use crate::diagnostic::{Expected, GrammarWord, KnownMistake, SyntaxClass};
 use crate::token::{LexMode, TokenSource};
 use crate::tree::SyntaxKind;
 
@@ -269,7 +269,7 @@ impl<S: TokenSource> Parser<'_, S> {
 
     /// Grammar §5.9's `heuristic-statement`: the atom, the conditional
     /// dot, and its required annotation — its bracket is mandatory, and
-    /// its absence carries the hint.
+    /// its absence carries the mistake.
     pub(super) fn heuristic(&mut self, checkpoint: Checkpoint) {
         self.start_node_at(checkpoint, SyntaxKind::HEURISTIC_STATEMENT);
         self.bump();
@@ -310,16 +310,19 @@ impl<S: TokenSource> Parser<'_, S> {
     /// docs/design/syntax.md §6.3): parsed by the family, arity and
     /// spelling included; a violation is `unexpected-token` with the
     /// family's expected set. When `required` and no `[` follows, the
-    /// missing bracket is diagnosed — for `#heuristic` with its hint.
+    /// missing bracket is diagnosed — for `#heuristic` with its mistake.
     fn annotation(&mut self, family: Annotation, required: bool) {
         if self.depth_refused() {
             return;
         }
         if self.peek() != SyntaxKind::L_BRACKET {
             if required {
-                let hint =
-                    (family == Annotation::Heuristic).then_some(Hint::HeuristicNeedsAnnotation);
-                self.unexpected(expected(&[Expected::Class(SyntaxClass::Annotation)]), hint);
+                let mistake = (family == Annotation::Heuristic)
+                    .then_some(KnownMistake::HeuristicNeedsAnnotation);
+                self.unexpected(
+                    expected(&[Expected::Class(SyntaxClass::Annotation)]),
+                    mistake,
+                );
             }
             return;
         }
@@ -475,7 +478,7 @@ impl<S: TokenSource> Parser<'_, S> {
 #[cfg(test)]
 mod tests {
     use crate::diagnostic::{
-        Expected, GrammarWord, Hint, RestrictedForm, Restriction, SyntaxErrorKind,
+        Expected, GrammarWord, KnownMistake, RestrictedForm, Restriction, SyntaxErrorKind,
     };
     use crate::dialect::Dialect;
     use crate::parse::parse;
@@ -571,7 +574,7 @@ mod tests {
         assert!(kinds("#heuristic a.").iter().any(|kind| matches!(
             kind,
             SyntaxErrorKind::UnexpectedEndOfInput {
-                hint: Some(Hint::HeuristicNeedsAnnotation),
+                mistake: Some(KnownMistake::HeuristicNeedsAnnotation),
                 ..
             }
         )));

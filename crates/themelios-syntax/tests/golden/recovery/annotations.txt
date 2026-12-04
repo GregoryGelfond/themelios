@@ -33,5 +33,5 @@ PROGRAM@0..29
     DOT@27..28 "."
   WHITESPACE@28..29 "\n"
 
-syntax::unexpected-token: UnexpectedToken { expected: {Token(R_BRACKET), Class(Term)}, found: KW_EXTERNAL, hint: None }
-syntax::unexpected-token: UnexpectedToken { expected: {Token(R_BRACKET)}, found: IDENT, hint: None }
+syntax::unexpected-token: UnexpectedToken { expected: {Token(R_BRACKET), Class(Term)}, found: KW_EXTERNAL, mistake: None }
+syntax::unexpected-token: UnexpectedToken { expected: {Token(R_BRACKET)}, found: IDENT, mistake: None }

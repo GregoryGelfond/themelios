@@ -25,5 +25,5 @@ PROGRAM@0..16
     DOT@14..15 "."
   WHITESPACE@15..16 "\n"
 
-syntax::unexpected-token: UnexpectedToken { expected: {Class(Term)}, found: COMMA, hint: None }
-syntax::unexpected-token: UnexpectedToken { expected: {Class(Term)}, found: DOT, hint: None }
+syntax::unexpected-token: UnexpectedToken { expected: {Class(Term)}, found: COMMA, mistake: None }
+syntax::unexpected-token: UnexpectedToken { expected: {Class(Term)}, found: DOT, mistake: None }

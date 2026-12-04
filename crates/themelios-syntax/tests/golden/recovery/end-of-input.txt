@@ -35,4 +35,4 @@ PROGRAM@0..25
                     VARIABLE_TERM@24..25
                       VARIABLE@24..25 "X"
 
-syntax::unexpected-end-of-input: UnexpectedEndOfInput { expected: {Token(DOT), Token(R_PAREN), Token(R_BRACE)}, hint: None }
+syntax::unexpected-end-of-input: UnexpectedEndOfInput { expected: {Token(DOT), Token(R_PAREN), Token(R_BRACE)}, mistake: None }

@@ -73,22 +73,26 @@ impl SyntaxError {
 
     /// Extends the expected set of an unexpected-token or
     /// unexpected-end-of-input diagnostic — the merge of two expectations
-    /// at one position — and takes `hint` if none stands; false, and
+    /// at one position — and takes `mistake` if none stands; false, and
     /// nothing changed, for every other kind.
-    pub(crate) fn extend_expected(&mut self, more: &ExpectedSet, hint: Option<Hint>) -> bool {
+    pub(crate) fn extend_expected(
+        &mut self,
+        more: &ExpectedSet,
+        mistake: Option<KnownMistake>,
+    ) -> bool {
         match &mut self.kind {
             SyntaxErrorKind::UnexpectedToken {
                 expected,
-                hint: mine,
+                mistake: mine,
                 ..
             }
             | SyntaxErrorKind::UnexpectedEndOfInput {
                 expected,
-                hint: mine,
+                mistake: mine,
             } => {
                 expected.extend(more.iter().copied());
                 if mine.is_none() {
-                    *mine = hint;
+                    *mine = mistake;
                 }
                 true
             }
@@ -100,7 +104,7 @@ impl SyntaxError {
 /// A secondary locus, typed: what the location is, so that its text is
 /// derived at lowering like every other text on the diagnostic and a
 /// wording change is never a parser change. Closed; a locus is admitted
-/// here when a golden shows a reader needs it, as a `Hint` is.
+/// here when a golden shows a reader needs it, as a `KnownMistake` is.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct Related {
     /// What the location is.
@@ -147,14 +151,14 @@ pub enum SyntaxErrorKind {
         /// The kind it met.
         found: SyntaxKind,
         /// A characteristic mistake recognized here, if any.
-        hint: Option<Hint>,
+        mistake: Option<KnownMistake>,
     },
     /// The input ended where more was expected.
     UnexpectedEndOfInput {
         /// What the parser would have accepted.
         expected: ExpectedSet,
         /// A characteristic mistake recognized here, if any.
-        hint: Option<Hint>,
+        mistake: Option<KnownMistake>,
     },
     /// A bracket that would open a frame past the entry's `NestingLimit`
     /// (syntax.md §6.6).
@@ -258,10 +262,10 @@ pub enum SourceBreach {
 
 /// The characteristic mistakes the parser recognizes at an unexpected
 /// token — each a shape the grammar or the corpus names, each carrying
-/// one help text at lowering. Closed; a hint is admitted here when a
+/// one help text at lowering. Closed; a mistake is admitted here when a
 /// golden case shows a reader needs it.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Hint {
+pub enum KnownMistake {
     /// `f(a,)` — no trailing comma in an argument list (grammar §5.1).
     TrailingCommaInArguments,
     /// A `?` ending the input under the clingo dialect — the ASP-Core-2
@@ -545,37 +549,37 @@ impl SyntaxErrorKind {
         }
     }
 
-    /// The helps the kind derives: one per hint.
+    /// The helps the kind derives: one per mistake.
     fn helps(&self) -> Vec<String> {
-        let hint = match self {
-            SyntaxErrorKind::UnexpectedToken { hint, .. }
-            | SyntaxErrorKind::UnexpectedEndOfInput { hint, .. } => *hint,
+        let mistake = match self {
+            SyntaxErrorKind::UnexpectedToken { mistake, .. }
+            | SyntaxErrorKind::UnexpectedEndOfInput { mistake, .. } => *mistake,
             _ => None,
         };
-        hint.map(help_text).into_iter().collect()
+        mistake.map(help_text).into_iter().collect()
     }
 }
 
-/// The help a hint carries.
-fn help_text(hint: Hint) -> String {
-    match hint {
-        Hint::TrailingCommaInArguments => {
+/// The help a mistake carries.
+fn help_text(mistake: KnownMistake) -> String {
+    match mistake {
+        KnownMistake::TrailingCommaInArguments => {
             "remove the trailing comma: an argument list takes no trailing comma".to_owned()
         }
-        Hint::QueryMarkNeedsAspCore2 => {
+        KnownMistake::QueryMarkNeedsAspCore2 => {
             "a final `?` is the ASP-Core-2 query mark; parse under the ASP-Core-2 dialect to read it as a query"
                 .to_owned()
         }
-        Hint::LeadingZeroNumeral => {
+        KnownMistake::LeadingZeroNumeral => {
             "decimal numerals take no leading zero: `007` is three numerals".to_owned()
         }
-        Hint::EmptyConditionBeforePipe => {
+        KnownMistake::EmptyConditionBeforePipe => {
             "write `;` here: an empty condition directly before `|` does not parse".to_owned()
         }
-        Hint::EmptyConditionBeforeComma => {
+        KnownMistake::EmptyConditionBeforeComma => {
             "write `;` here: a `,` continues the condition, so an empty condition before it is missing its first literal".to_owned()
         }
-        Hint::HeuristicNeedsAnnotation => {
+        KnownMistake::HeuristicNeedsAnnotation => {
             "`#heuristic` takes its bracket after the dot: `[weight@priority, modifier]`".to_owned()
         }
     }
@@ -792,11 +796,11 @@ mod tests {
             SyntaxErrorKind::UnexpectedToken {
                 expected: expected(&[Expected::Token(SyntaxKind::DOT)]),
                 found: SyntaxKind::COMMA,
-                hint: None,
+                mistake: None,
             },
             SyntaxErrorKind::UnexpectedEndOfInput {
                 expected: expected(&[Expected::Class(SyntaxClass::Term)]),
-                hint: None,
+                mistake: None,
             },
             SyntaxErrorKind::NestingTooDeep { depth: 3 },
             SyntaxErrorKind::AspifInput,
@@ -861,7 +865,7 @@ mod tests {
         let error = SyntaxError::new(
             SyntaxErrorKind::UnexpectedEndOfInput {
                 expected: expected(&[Expected::Token(SyntaxKind::R_BRACE)]),
-                hint: None,
+                mistake: None,
             },
             at(10, 10),
         )
@@ -891,7 +895,7 @@ mod tests {
                     Expected::Token(SyntaxKind::COMMA),
                 ]),
                 found: SyntaxKind::R_PAREN,
-                hint: None,
+                mistake: None,
             },
             at(3, 4),
         );
@@ -902,12 +906,12 @@ mod tests {
     }
 
     #[test]
-    fn a_hint_lowers_to_a_help() {
+    fn a_known_mistake_lowers_to_a_help() {
         let error = SyntaxError::new(
             SyntaxErrorKind::UnexpectedToken {
                 expected: expected(&[Expected::Class(SyntaxClass::Term)]),
                 found: SyntaxKind::R_PAREN,
-                hint: Some(Hint::TrailingCommaInArguments),
+                mistake: Some(KnownMistake::TrailingCommaInArguments),
             },
             at(3, 4),
         );

@@ -9,7 +9,7 @@
 
 use super::builder::Checkpoint;
 
-use crate::diagnostic::{Expected, Hint, SyntaxClass};
+use crate::diagnostic::{Expected, KnownMistake, SyntaxClass};
 use crate::dialect::Dialect;
 use crate::token::TokenSource;
 use crate::tree::SyntaxKind;
@@ -305,7 +305,7 @@ impl<S: TokenSource> Parser<'_, S> {
                     // and reads on as if `;` stood there.
                     self.unexpected(
                         expected(&[Expected::Class(SyntaxClass::Condition)]),
-                        Some(Hint::EmptyConditionBeforePipe),
+                        Some(KnownMistake::EmptyConditionBeforePipe),
                     );
                 } else if kind == SyntaxKind::COMMA
                     && matches!(
@@ -324,7 +324,7 @@ impl<S: TokenSource> Parser<'_, S> {
                     // stood there, as before `|`.
                     self.unexpected(
                         expected(&[Expected::Class(SyntaxClass::Condition)]),
-                        Some(Hint::EmptyConditionBeforeComma),
+                        Some(KnownMistake::EmptyConditionBeforeComma),
                     );
                 }
                 self.bump();
@@ -419,7 +419,7 @@ impl<S: TokenSource> Parser<'_, S> {
                 {
                     self.unexpected(
                         expected(&[Expected::Class(SyntaxClass::Condition)]),
-                        Some(Hint::EmptyConditionBeforeComma),
+                        Some(KnownMistake::EmptyConditionBeforeComma),
                     );
                     self.bump();
                 }
@@ -909,7 +909,7 @@ impl<S: TokenSource> Parser<'_, S> {
 
 #[cfg(test)]
 mod tests {
-    use crate::diagnostic::{Expected, Hint, MisplacedDoc, SyntaxErrorKind};
+    use crate::diagnostic::{Expected, KnownMistake, MisplacedDoc, SyntaxErrorKind};
     use crate::dialect::Dialect;
     use crate::parse::test_util::{admitted, kinds, member, shape};
     use crate::parse::{NestingLimit, parse};
@@ -1038,7 +1038,7 @@ mod tests {
         assert!(kinds("p(X) : | q(X).").iter().any(|kind| matches!(
             kind,
             SyntaxErrorKind::UnexpectedToken {
-                hint: Some(Hint::EmptyConditionBeforePipe),
+                mistake: Some(KnownMistake::EmptyConditionBeforePipe),
                 ..
             }
         )));
@@ -1049,7 +1049,7 @@ mod tests {
         // Grammar §5.5: a `,` may follow only an unconditioned element;
         // §5.4: a `,` after the colon extends the condition, so an empty
         // one has no first literal. clingo 5.8.2 refuses both a head and a
-        // body form; so do we, with the EmptyConditionBeforeComma hint —
+        // body form; so do we, with the EmptyConditionBeforeComma mistake —
         // the empty-conditioned-before-`|` precedent extended to `,`.
         for input in ["a : , b.", ":- a : , b."] {
             assert!(!member(input), "{input} should be a non-member");
@@ -1057,11 +1057,11 @@ mod tests {
                 kinds(input).iter().any(|kind| matches!(
                     kind,
                     SyntaxErrorKind::UnexpectedToken {
-                        hint: Some(Hint::EmptyConditionBeforeComma),
+                        mistake: Some(KnownMistake::EmptyConditionBeforeComma),
                         ..
                     }
                 )),
-                "{input} should carry the EmptyConditionBeforeComma hint"
+                "{input} should carry the EmptyConditionBeforeComma mistake"
             );
         }
         // A `;` after a conditioned element, a `,` after an unconditioned
@@ -1225,7 +1225,7 @@ mod tests {
         assert!(kinds.iter().any(|kind| matches!(
             kind,
             SyntaxErrorKind::UnexpectedEndOfInput {
-                hint: Some(Hint::QueryMarkNeedsAspCore2),
+                mistake: Some(KnownMistake::QueryMarkNeedsAspCore2),
                 ..
             }
         )));

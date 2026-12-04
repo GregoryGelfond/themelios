@@ -33,7 +33,7 @@ PROGRAM@0..48
     DOT@46..47 "."
   WHITESPACE@47..48 "\n"
 
-syntax::unexpected-token: UnexpectedToken { expected: {Class(Term)}, found: DOT, hint: None }
-syntax::unexpected-token: UnexpectedToken { expected: {Class(Term)}, found: DOT, hint: None }
-syntax::unexpected-token: UnexpectedToken { expected: {Token(STRING), Token(LT)}, found: DOT, hint: None }
-syntax::unexpected-token: UnexpectedToken { expected: {Token(R_PAREN)}, found: NUMBER, hint: None }
+syntax::unexpected-token: UnexpectedToken { expected: {Class(Term)}, found: DOT, mistake: None }
+syntax::unexpected-token: UnexpectedToken { expected: {Class(Term)}, found: DOT, mistake: None }
+syntax::unexpected-token: UnexpectedToken { expected: {Token(STRING), Token(LT)}, found: DOT, mistake: None }
+syntax::unexpected-token: UnexpectedToken { expected: {Token(R_PAREN)}, found: NUMBER, mistake: None }

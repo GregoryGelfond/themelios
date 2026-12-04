@@ -47,7 +47,7 @@ PROGRAM@0..28
     DOT@26..27 "."
   WHITESPACE@27..28 "\n"
 
-syntax::unexpected-token: UnexpectedToken { expected: {Class(Literal)}, found: SEMICOLON, hint: None }
-syntax::unexpected-token: UnexpectedToken { expected: {Token(DOT), Token(COMMA), Token(SEMICOLON), Token(NECK), Token(PIPE)}, found: IDENT, hint: None }
-syntax::unexpected-token: UnexpectedToken { expected: {Class(BodyElement)}, found: COMMA, hint: None }
-syntax::unexpected-token: UnexpectedToken { expected: {Class(Literal)}, found: COMMA, hint: None }
+syntax::unexpected-token: UnexpectedToken { expected: {Class(Literal)}, found: SEMICOLON, mistake: None }
+syntax::unexpected-token: UnexpectedToken { expected: {Token(DOT), Token(COMMA), Token(SEMICOLON), Token(NECK), Token(PIPE)}, found: IDENT, mistake: None }
+syntax::unexpected-token: UnexpectedToken { expected: {Class(BodyElement)}, found: COMMA, mistake: None }
+syntax::unexpected-token: UnexpectedToken { expected: {Class(Literal)}, found: COMMA, mistake: None }

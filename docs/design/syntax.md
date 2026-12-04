@@ -1329,7 +1329,7 @@ impl SyntaxError {
 /// A secondary locus, typed: what the location is, so that its text is
 /// derived at lowering (§7.3) like every other text on the diagnostic
 /// and a wording change is never a parser change. Closed; a locus is
-/// admitted here when a golden shows a reader needs it, as a `Hint` is.
+/// admitted here when a golden shows a reader needs it, as a `KnownMistake` is.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct Related { pub locus: RelatedLocus, pub location: Location }
 
@@ -1358,8 +1358,8 @@ pub enum SyntaxErrorKind {
     UnterminatedScript,
     AnonymousInTheoryExpression,
     // structural
-    UnexpectedToken { expected: ExpectedSet, found: SyntaxKind, hint: Option<Hint> },
-    UnexpectedEndOfInput { expected: ExpectedSet, hint: Option<Hint> },
+    UnexpectedToken { expected: ExpectedSet, found: SyntaxKind, mistake: Option<KnownMistake> },
+    UnexpectedEndOfInput { expected: ExpectedSet, mistake: Option<KnownMistake> },
     NestingTooDeep { depth: u32 },
     AspifInput,
     TokenSourceBreach { breach: SourceBreach },
@@ -1396,10 +1396,10 @@ pub enum SourceBreach {
 
 /// The characteristic mistakes the parser recognizes at an unexpected
 /// token — each a shape the grammar or the corpus names, each carrying
-/// one help text at lowering (§7.3). Closed; a hint is admitted here
-/// when a golden case shows a reader needs it.
+/// one help text at lowering (§7.3). Closed; a known mistake is admitted
+/// here when a golden case shows a reader needs it.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Hint {
+pub enum KnownMistake {
     /// `f(a,)` — no trailing comma in an argument list (grammar §5.1).
     TrailingCommaInArguments,
     /// A `?` ending the input under the clingo dialect — the ASP-Core-2
@@ -1471,11 +1471,11 @@ stable, and renaming is a visible breaking change. Thirteen identities
 serve the whole roster because richness lives in the typed payload and
 in the derived helps, not in the identity: `unexpected-token` is one
 identity whether the expected set holds a dot or a whole class, and a
-characteristic mistake earns a typed `Hint` and its *help* on the same
-identity — a trailing comma in an argument list, a `?` at the end of a
+characteristic mistake earns a typed `KnownMistake` and its *help* on the
+same identity — a trailing comma in an argument list, a `?` at the end of a
 clingo-dialect input, a numeral with a leading zero, an empty-conditioned
 head element before `|` (grammar §5.5's stated hole, with the help
-"write `;` here") — not a new name. The hint is on the value, not
+"write `;` here") — not a new name. The known mistake is on the value, not
 inferred at rendering, so the view derives and never decides.
 
 ### 7.3 Lowering and the messages
@@ -3086,15 +3086,15 @@ document and the code together; the §6.1 and §7.1 amendments below likewise.
   argument the §6.6 two-limit revision and the code already carried and
   the block had been left without, so the block now reads consistently
   with §6.6 and the code. §7.1 gained the `EmptyConditionBeforeComma`
-  hint: a differential seed found `a : , b.` and `:- a : , b.`
+  known mistake: a differential seed found `a : , b.` and `:- a : , b.`
   accepted here, though grammar §5.5 refuses a `,` after a conditioned
   element and §5.4 makes a `,` after the colon extend the condition (so an
   empty condition before it has no first literal). The parser now refuses
   both — reading the `,` into the condition, where its missing first
-  literal is diagnosed with the new hint — the empty-conditioned-before-`|`
-  precedent (`EmptyConditionBeforePipe`) extended to `,`. A membership
-  correction toward the grammar of record and the pinned authority, and
-  its hint.
+  literal is diagnosed with the new known mistake — the
+  empty-conditioned-before-`|` precedent (`EmptyConditionBeforePipe`)
+  extended to `,`. A membership correction toward the grammar of record
+  and the pinned authority, and its known mistake.
 
 - **§10.2** (2026-08-19): the mode of an adjacency, restated as the
   parser's *standpoint* — the region in force as it begins reading a

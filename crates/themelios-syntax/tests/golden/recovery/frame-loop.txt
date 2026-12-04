@@ -44,6 +44,6 @@ PROGRAM@0..26
     DOT@24..25 "."
   WHITESPACE@25..26 "\n"
 
-syntax::unexpected-token: UnexpectedToken { expected: {Token(COMMA), Token(SEMICOLON), Token(R_PAREN)}, found: IDENT, hint: None }
-syntax::unexpected-token: UnexpectedToken { expected: {Token(PIPE)}, found: COMMA, hint: None }
-syntax::unexpected-token: UnexpectedToken { expected: {Class(Term)}, found: R_PAREN, hint: None }
+syntax::unexpected-token: UnexpectedToken { expected: {Token(COMMA), Token(SEMICOLON), Token(R_PAREN)}, found: IDENT, mistake: None }
+syntax::unexpected-token: UnexpectedToken { expected: {Token(PIPE)}, found: COMMA, mistake: None }
+syntax::unexpected-token: UnexpectedToken { expected: {Class(Term)}, found: R_PAREN, mistake: None }

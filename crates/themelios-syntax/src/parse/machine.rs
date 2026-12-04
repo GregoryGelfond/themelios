@@ -13,8 +13,8 @@ use themelios_base::span::{ByteOffset, Location, Span};
 
 use crate::ast;
 use crate::diagnostic::{
-    Expected, ExpectedSet, Hint, MisplacedDoc, Related, RelatedLocus, SourceBreach, SyntaxClass,
-    SyntaxError, SyntaxErrorKind,
+    Expected, ExpectedSet, KnownMistake, MisplacedDoc, Related, RelatedLocus, SourceBreach,
+    SyntaxClass, SyntaxError, SyntaxErrorKind,
 };
 use crate::dialect::Dialect;
 use crate::lexer::classify_error;
@@ -554,27 +554,27 @@ impl<'s, S: TokenSource> Parser<'s, S> {
     /// second expectation at the token that already carries one extends
     /// its expected set rather than repeating the report — one token, one
     /// diagnostic, the whole of what was expected there. A numeral found
-    /// directly after a numeral carries the leading-zero hint (grammar
+    /// directly after a numeral carries the leading-zero mistake (grammar
     /// §4.3): `007` is three numerals, and the parser names the mistake.
     pub(super) fn unexpected_related(
         &mut self,
         expected: ExpectedSet,
-        hint: Option<Hint>,
+        mistake: Option<KnownMistake>,
         related: Option<Related>,
     ) {
         let peeked = self.peek_token();
         if peeked.kind == SyntaxKind::ERROR {
             return;
         }
-        let hint = hint.or_else(|| {
+        let mistake = mistake.or_else(|| {
             (peeked.kind == SyntaxKind::NUMBER
                 && self.last_placed == Some((SyntaxKind::NUMBER, peeked.start)))
-            .then_some(Hint::LeadingZeroNumeral)
+            .then_some(KnownMistake::LeadingZeroNumeral)
         });
         let location = self.location(peeked.start, peeked.start + peeked.len());
         if let Some(last) = self.diagnostics.last_mut()
             && last.primary() == location
-            && last.extend_expected(&expected, hint)
+            && last.extend_expected(&expected, mistake)
         {
             // The merge folds this call's expectations into the diagnostic
             // already standing at this position; its related locus merges
@@ -586,11 +586,11 @@ impl<'s, S: TokenSource> Parser<'s, S> {
             return;
         }
         let kind = match peeked.kind {
-            SyntaxKind::EOF => SyntaxErrorKind::UnexpectedEndOfInput { expected, hint },
+            SyntaxKind::EOF => SyntaxErrorKind::UnexpectedEndOfInput { expected, mistake },
             found => SyntaxErrorKind::UnexpectedToken {
                 expected,
                 found,
-                hint,
+                mistake,
             },
         };
         let mut error = SyntaxError::new(kind, location);
@@ -662,10 +662,10 @@ impl<'s, S: TokenSource> Parser<'s, S> {
     /// nothing consumed. A lexical `ERROR` token found here raises no
     /// structural diagnostic: its lexical diagnostic, raised when it is
     /// placed, is the one report of that mistake. A numeral found
-    /// directly after a numeral carries the leading-zero hint (grammar
+    /// directly after a numeral carries the leading-zero mistake (grammar
     /// §4.3): `007` is three numerals, and the parser names the mistake.
-    pub(super) fn unexpected(&mut self, expected: ExpectedSet, hint: Option<Hint>) {
-        self.unexpected_related(expected, hint, None);
+    pub(super) fn unexpected(&mut self, expected: ExpectedSet, mistake: Option<KnownMistake>) {
+        self.unexpected_related(expected, mistake, None);
     }
 
     /// `unexpected` with one expected token.
@@ -687,8 +687,8 @@ impl<'s, S: TokenSource> Parser<'s, S> {
     /// The unexpected-token form, alone (docs/design/syntax.md §6.7):
     /// the next significant token wrapped in an `ERROR` node, its
     /// diagnostic raised, and the parse continuing after it.
-    pub(super) fn wrap_unexpected(&mut self, expected: ExpectedSet, hint: Option<Hint>) {
-        self.unexpected(expected, hint);
+    pub(super) fn wrap_unexpected(&mut self, expected: ExpectedSet, mistake: Option<KnownMistake>) {
+        self.unexpected(expected, mistake);
         self.start_node(SyntaxKind::ERROR);
         self.bump();
         self.finish_node();
@@ -701,10 +701,10 @@ impl<'s, S: TokenSource> Parser<'s, S> {
     pub(super) fn skip_into_error(
         &mut self,
         expected: ExpectedSet,
-        hint: Option<Hint>,
+        mistake: Option<KnownMistake>,
         sync: &[SyntaxKind],
     ) {
-        self.unexpected(expected, hint);
+        self.unexpected(expected, mistake);
         if self.at_end() {
             return;
         }

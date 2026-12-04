@@ -211,32 +211,32 @@ fn misplaced_doc_comment() {
 }
 
 #[test]
-fn hint_trailing_comma_in_arguments() {
+fn known_mistake_trailing_comma_in_arguments() {
     diag("hint-trailing-comma", "p(a, b,).\n");
 }
 
 #[test]
-fn hint_query_mark_needs_asp_core_2() {
+fn known_mistake_query_mark_needs_asp_core_2() {
     diag("hint-query-mark", "p(1)?");
 }
 
 #[test]
-fn hint_leading_zero_numeral() {
+fn known_mistake_leading_zero_numeral() {
     diag("hint-leading-zero", "p(007).\n");
 }
 
 #[test]
-fn hint_empty_condition_before_pipe() {
+fn known_mistake_empty_condition_before_pipe() {
     diag("hint-empty-condition-pipe", "p(X) : | q(X).\n");
 }
 
 #[test]
-fn hint_empty_condition_before_comma() {
+fn known_mistake_empty_condition_before_comma() {
     diag("hint-empty-condition-comma", "p(X) : , q(X).\n");
 }
 
 #[test]
-fn hint_heuristic_needs_annotation() {
+fn known_mistake_heuristic_needs_annotation() {
     diag("hint-heuristic-annotation", "#heuristic a : b.\n");
 }
 

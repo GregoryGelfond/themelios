@@ -47,6 +47,6 @@ PROGRAM@0..32
     DOT@30..31 "."
   WHITESPACE@31..32 "\n"
 
-syntax::unexpected-token: UnexpectedToken { expected: {Class(TheoryTerm)}, found: SEMICOLON, hint: None }
-syntax::unexpected-token: UnexpectedToken { expected: {Token(R_PAREN), Class(Term)}, found: R_BRACE, hint: None }
-syntax::unexpected-token: UnexpectedToken { expected: {Class(TheoryTerm)}, found: DOT, hint: None }
+syntax::unexpected-token: UnexpectedToken { expected: {Class(TheoryTerm)}, found: SEMICOLON, mistake: None }
+syntax::unexpected-token: UnexpectedToken { expected: {Token(R_PAREN), Class(Term)}, found: R_BRACE, mistake: None }
+syntax::unexpected-token: UnexpectedToken { expected: {Class(TheoryTerm)}, found: DOT, mistake: None }

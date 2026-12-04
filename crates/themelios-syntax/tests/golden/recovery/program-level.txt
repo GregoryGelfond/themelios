@@ -28,6 +28,6 @@ PROGRAM@0..31
     DOT@29..30 "."
   WHITESPACE@30..31 "\n"
 
-syntax::unexpected-token: UnexpectedToken { expected: {Class(Statement)}, found: R_PAREN, hint: None }
-syntax::unexpected-token: UnexpectedToken { expected: {Class(Atom)}, found: DOT, hint: None }
-syntax::unexpected-token: UnexpectedToken { expected: {Token(COMMA)}, found: R_BRACKET, hint: None }
+syntax::unexpected-token: UnexpectedToken { expected: {Class(Statement)}, found: R_PAREN, mistake: None }
+syntax::unexpected-token: UnexpectedToken { expected: {Class(Atom)}, found: DOT, mistake: None }
+syntax::unexpected-token: UnexpectedToken { expected: {Token(COMMA)}, found: R_BRACKET, mistake: None }

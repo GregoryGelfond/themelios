@@ -26,4 +26,4 @@ PROGRAM@0..22
     DOT@20..21 "."
   WHITESPACE@21..22 "\n"
 
-syntax::unexpected-token: UnexpectedToken { expected: {Token(R_BRACE)}, found: DOT, hint: None }
+syntax::unexpected-token: UnexpectedToken { expected: {Token(R_BRACE)}, found: DOT, mistake: None }
