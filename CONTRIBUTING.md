@@ -16,7 +16,7 @@ themelios's clients consume it at arm's length, pinned by git revision. A gap a 
 
 ## Make represented knowledge inspectable
 
-A distinction in a type must have a producer and a consumer; a variant nothing constructs, or nothing reads, is a false claim about the design. Every foreign input crosses a `Result` boundary returning a typed diagnostic or fault — never a panic, never a bare string. One concept has one name. A program is *raised* from a syntax tree and *rendered* back to text. A boundary that admits external input is a *door*. An analysis verdict *holds*, or is *unknown* and names the component that blocked the proof. Each design of record keeps its tier's vocabulary: two words for one thing is the same defect as one word for two.
+A distinction in a type must have a producer and a consumer; a variant nothing constructs, or nothing reads, is a false claim about the design. Foreign input is held to the [standing bar](AGENTS.md#standing-bar). One concept has one name. A program is *raised* from a syntax tree and *rendered* back to text. A boundary that admits external input is a *door*. An analysis verdict *holds*, or is *unknown* and names the component that blocked the proof. Each design of record keeps its tier's vocabulary: two words for one thing is the same defect as one word for two.
 
 Documentation is held to the same standard as code: it must be intelligible without access to private working records, and it can never lie. Keep development notes, session logs, and machine-local paths out of the tree. The code and its design of record say the same thing, so a change that departs from a design revises the design in the same change.
 
