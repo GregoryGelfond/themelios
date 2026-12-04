@@ -83,7 +83,7 @@ least 0.95 similar. The ones that are mechanisms, not test fixtures:
 `crates/themelios-potassco/Cargo.toml`: `themelios-potassco-sys` and `themelios-solve`. They are unused
 because the adapter is an empty reserved crate. Ruling 0003 fills it, so they are not dead code to remove.
 
-**Performance.** Each tier carries criterion benches (seven files under `crates/*/benches/`) and
+**Performance.** Each tier carries criterion benches (eight files under `crates/*/benches/`) and
 machine-independent shape checks (`tests/scaling_shape.rs`, specification §10.2). There is no recorded
 absolute baseline: the benches are run by hand and their numbers are not kept. An optimization therefore has
 nothing to be measured against until a baseline is recorded.
@@ -165,10 +165,12 @@ which takes any breakage deliberately, and zetesis 0.9.0 keeps `4c163d0d`.
 
 ### 7. Build size
 
-Gregory wants build size kept under control. Each pull request reports the `target/` size after
-`scripts/check.sh full` next to the baseline from Ruling 3. Growth beyond 10 percent needs a reason in the pull
-request. The pass may change profiles (for example `debug = "line-tables-only"` for `dev`, as zetesis does), but
-only with the before and after sizes and with backtraces still carrying source lines.
+Build size is kept under control. This is an operationalization by Zetesis Architect of the rule Gregory set
+for zetesis, on the card "What build-size limit should the zetesis cleanup hold?" (zetesis ruling 0012, 11:32 AM
+America/Chicago): each pull request reports the `target/` size after `scripts/check.sh full` next to the
+baseline from Ruling 3, and growth beyond 10 percent needs a reason in the pull request. The pass may change
+profiles (for example `debug = "line-tables-only"` for `dev`, as zetesis does), but only with the before and
+after sizes and with backtraces still carrying source lines.
 
 ## Consequences
 
