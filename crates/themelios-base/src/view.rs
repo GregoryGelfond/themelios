@@ -1719,6 +1719,44 @@ error[syntax::unexpected-token]: m
     }
 
     #[test]
+    fn an_inserted_copy_of_a_prefix_line_is_printed() {
+        // The inserted line equals the prefix line. A suffix bound that
+        // reaches back into the prefix would match it and hide the
+        // insertion; the bound stops at the prefix, so the copy is printed.
+        let rendered = rendered_fix("a\nb\n", vec![edit_at(0, 3, "a\na\nb")]);
+        let expected = "\
+error[syntax::unexpected-token]: m
+ --> demo.lp:1:1
+  |
+1 | a
+  | ^
+  = help: fix it
+  |
+2 + a
+";
+        assert_eq!(rendered, expected);
+    }
+
+    #[test]
+    fn a_deleted_copy_of_a_prefix_line_is_printed() {
+        // The deleted line equals the prefix line. A suffix bound that
+        // reaches back into the prefix would match it and hide the
+        // deletion; the bound stops at the prefix, so the copy is printed.
+        let rendered = rendered_fix("a\na\nb\n", vec![edit_at(0, 5, "a\nb")]);
+        let expected = "\
+error[syntax::unexpected-token]: m
+ --> demo.lp:1:1
+  |
+1 | a
+  | ^
+  = help: fix it
+  |
+2 - a
+";
+        assert_eq!(rendered, expected);
+    }
+
+    #[test]
     fn a_line_inserted_above_shifts_the_later_hunk() {
         // Replacing "a" with "a\nX" adds a line. The later hunk's new
         // line number follows that shift, and the untouched line between
