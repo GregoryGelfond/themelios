@@ -712,6 +712,33 @@ mod tests {
     }
 
     #[test]
+    fn a_depth_refusal_inside_a_literal_closes_the_atom() {
+        // 140 frames is past `NestingLimit::DEFAULT`. The refusal lands
+        // inside the literal's first term; the prefix is still closed
+        // as an atom.
+        let mut term = String::new();
+        for _ in 0..140 {
+            term.push_str("f(");
+        }
+        term.push('a');
+        for _ in 0..140 {
+            term.push(')');
+        }
+        let source = admitted(&format!(":- {term}.\n"));
+        let parse = parse(&source, Dialect::Clingo);
+        assert!(parse.diagnostics().iter().any(|diagnostic| {
+            matches!(diagnostic.kind(), SyntaxErrorKind::NestingTooDeep { .. })
+        }));
+        assert!(
+            parse
+                .syntax()
+                .descendants()
+                .any(|node| node.kind() == SyntaxKind::ATOM),
+            "the refused literal's prefix is an atom"
+        );
+    }
+
+    #[test]
     fn a_doc_comment_in_a_term_fragment_documents_no_statement() {
         // A term entry has no statement, so a doc comment there is
         // trivia whose reason is that no statement follows — depth is
