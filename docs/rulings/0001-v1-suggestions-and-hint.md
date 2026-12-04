@@ -13,6 +13,16 @@ Asked: When should themelios diagnostics get fix suggestions?
 Picked, typed (no option chosen; the options were "Build them in v1 (recommended)", "Release them after v1" and "Defer and soften the standard"): "We can build them in v1, and we can also note to the KRML agent the we can potentially use themelios instead of zetesis if we complete the clingcon integration into themelios-solve (and in reality if we do that, KRML can only be strengthed since it can be built to support both backends)"
 Meaning: operationalization by Zetesis Architect: fix suggestions and `Severity::Hint` are built in v1, and the `known gap` records in the standing-bar change are replaced by this ruling. His remark about the KRML agent and a themelios backend is context only: it is not a ruling and decides nothing about KRML, `themelios-solve` or clingcon here.
 
+Card: "Rename themelios-syntax's public Hint enum to KnownMistake?", 2026-12-04 11:14 AM America/Chicago
+Asked: Rename themelios-syntax's public Hint enum to KnownMistake?
+Picked: "Yes, rename it (recommended)"
+Meaning: operationalization by Zetesis Architect: Ruling 3 is confirmed. The syntax tier's `Hint` enum becomes `KnownMistake`, its field `hint` becomes `mistake`, and `Hint` names only the severity.
+
+Card: "How should AGENTS.md carry your standing bar?", 2026-12-04 11:14 AM America/Chicago
+Asked: How should AGENTS.md carry your standing bar?
+Picked: "Paraphrase it and point to the ruling (recommended)"
+Meaning: operationalization by Zetesis Architect: AGENTS.md holds no quotation of Gregory. It states the bar in paraphrase and links to zetesis ruling 0010, which holds his exact words once. themelios does not copy them.
+
 ## Context
 
 **Where the standing bar stands.** Gregory's standing bar sets rustc and rust-analyzer as the floor for
@@ -232,9 +242,8 @@ One word means one thing. The syntax tier's enum is a classification of the inpu
 carries is derived from it at lowering, so the right name says what it is: the type becomes `KnownMistake`
 (the field `hint: Option<Hint>` becomes `mistake: Option<KnownMistake>`), and `Hint` is left to the severity.
 `Remedy` and `RecoveryHint` were considered and rejected: the first names the output, the help or the
-suggestion, which the type does not hold, and the second keeps the clashing word. Renaming a public type is a
-breaking change in `themelios-syntax`, so it waits on confirmation (Open items), and until it is confirmed or
-declined the implementation pull request does not add `Severity::Hint`.
+suggestion, which the type does not hold, and the second keeps the clashing word.
+Renaming a public type is a breaking change in `themelios-syntax`; it was confirmed on 2026-12-04 (Decision).
 
 ### 4. First producers of suggestions
 
@@ -310,8 +319,7 @@ the design of record changes with the code ([CONTRIBUTING](../../CONTRIBUTING.md
      shipped diagnostic; the `MachineApplicable` law of Ruling 4 over the syntax goldens.
 4. **`themelios-syntax`.** Attach the suggestions the golden corpus supports (Ruling 4), argue each in syntax
    §7, and add the first `Hint`-severity identity once Open item 2 names it. Perform the `Hint` to
-   `KnownMistake` rename in its own commit if Open item 1 is confirmed. Revise the syntax design of record
-   to match.
+   `KnownMistake` rename in its own commit. Revise the syntax design of record to match.
 5. **Gate.** `scripts/check.sh full` green locally on macOS and on Linux, which is the floor that decides
    landing. A hosted run corroborates it when minutes are available and is not the gate. The pull request lists
    the checks it ran.
@@ -319,10 +327,7 @@ the design of record changes with the code ([CONTRIBUTING](../../CONTRIBUTING.md
 
 ## Open items
 
-1. **Rename the syntax tier's `Hint` to `KnownMistake`: needs Gregory's confirmation.** It renames a public
-   type of `themelios-syntax`. The recommendation is to rename. If it is declined, both names stand, the
-   one-word-for-two-things defect that CONTRIBUTING names is accepted knowingly, and the ruling is amended to
-   say so; the severity keeps the editor protocol's own word.
+1. *Resolved 2026-12-04:* the rename to `KnownMistake` is confirmed (Decision).
 2. **Name the first `Hint`-severity producer.** No existing diagnostic is hint-grade, and re-grading a shipped
    identity changes a stable table, which base §6.1 calls a visible breaking change. The producer is a new
    diagnostic for accepted input where nothing is wrong and the tool can still say something useful. Zetesis
@@ -330,3 +335,4 @@ the design of record changes with the code ([CONTRIBUTING](../../CONTRIBUTING.md
    the `Hint` variant does not land, by the producer rule above.
 3. **The exact human-view layout of a suggestion** is settled by its goldens in the implementation pull
    request and is reviewed there; this ruling fixes the content, not the columns.
+4. *Resolved 2026-12-04:* AGENTS.md paraphrases the standing bar and points to zetesis ruling 0010 (Decision).
