@@ -53,3 +53,4 @@ may disagree with it, and that disagreement is the implementation's backlog, not
 | # | Title | Status |
 | --- | --- | --- |
 | [0001](0001-v1-suggestions-and-hint.md) | Diagnostic suggestions and `Severity::Hint` ship in v1 | Confirmed |
+| [0003](0003-potassco-integration.md) | Complete the clingo and clingcon backends behind `themelios-solve` | Accepted |
