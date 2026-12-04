@@ -1045,6 +1045,41 @@ mod tests {
             loci.contains(&RelatedLocus::ToClose(SyntaxKind::L_PAREN)),
             "the merged diagnostic keeps the opener locus; got {loci:?}"
         );
+        // `(` is byte 1 of `f(a,`, one byte long. The related span is
+        // that bracket, not an empty span at its start.
+        let spans: Vec<_> = parse
+            .diagnostics()
+            .iter()
+            .flat_map(|diagnostic| {
+                diagnostic
+                    .related()
+                    .iter()
+                    .map(|related| related.location.span)
+            })
+            .collect();
+        assert!(
+            spans
+                .iter()
+                .any(|span| span.start().get() == 1 && span.end().get() == 2),
+            "the opener span is the parenthesis; got {spans:?}"
+        );
+    }
+
+    #[test]
+    fn an_unclosed_argument_list_is_not_a_trailing_comma() {
+        // The trailing-comma mistake needs the `)` that makes the comma
+        // trailing. An unclosed list is a missing closer, and so is a
+        // pool's `)` — a parenthesis closes an argument list, not a pool.
+        let source = admitted("p(a,");
+        let parse = crate::parse::parse(&source, Dialect::Clingo);
+        assert!(parse.diagnostics().iter().all(|diagnostic| {
+            let mistake = match diagnostic.kind() {
+                SyntaxErrorKind::UnexpectedToken { mistake, .. }
+                | SyntaxErrorKind::UnexpectedEndOfInput { mistake, .. } => mistake,
+                _ => &None,
+            };
+            !matches!(mistake, Some(KnownMistake::TrailingCommaInArguments { .. }))
+        }));
     }
 
     #[test]
