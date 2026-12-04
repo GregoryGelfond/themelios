@@ -1066,6 +1066,13 @@ mod tests {
     }
 
     #[test]
+    fn an_intruder_in_an_absolute_value_is_wrapped() {
+        // `b` begins no absolute-value operator, so it is wrapped where
+        // it stands; the bars still close the frame.
+        assert_eq!(term("|a b|"), "(ABS_TERM | (CONSTANT_TERM a) (ERROR b) |)");
+    }
+
+    #[test]
     fn an_unclosed_argument_list_is_not_a_trailing_comma() {
         // The trailing-comma mistake needs the `)` that makes the comma
         // trailing. An unclosed list is a missing closer, and so is a
