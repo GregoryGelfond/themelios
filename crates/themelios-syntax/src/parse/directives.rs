@@ -690,6 +690,20 @@ mod tests {
     }
 
     #[test]
+    fn an_unclosed_program_parameter_list_stops_at_the_dot() {
+        // The missing `)` is named and the dot stays the statement's
+        // end. A following rule is its own statement.
+        assert_eq!(
+            shape("#program p(."),
+            "(PROGRAM_STATEMENT #program p (PARAMETERS () .)"
+        );
+        assert_eq!(
+            shape("#program p(.\nq."),
+            "(PROGRAM_STATEMENT #program p (PARAMETERS () .) (RULE (LITERAL (ATOM q)) .)"
+        );
+    }
+
+    #[test]
     fn a_bracket_after_any_other_statements_dot_is_the_next_statements_unexpected_token() {
         assert!(!member("p. [1]"));
         assert_eq!(shape("p. [1]"), "(RULE (LITERAL (ATOM p)) .) (ERROR [ 1 ])");
