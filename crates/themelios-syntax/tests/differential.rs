@@ -15,7 +15,6 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde_json::Value;
 use themelios_base::diagnostic::ToDiagnostic;
@@ -561,9 +560,11 @@ fn differential_the_query_mark_seeds_agree_with_the_authority() {
     }
 }
 
-/// `clingo --text` prints one program for a text and for the same text
-/// with every hinted `==` repaired to `=`. The authority reads them as
-/// one operator (docs/grammar.md §4.6).
+/// The authority's own printing of a text and of the same text with
+/// every hinted `==` repaired to `=` is one program. clingo 5.8.2's
+/// `--text` is a solver output format, not a program printer, so the
+/// comparison is the AST printing the authority helper already uses
+/// (docs/grammar.md §4.6).
 #[test]
 fn differential_double_equals_prints_as_its_canonical_spelling() {
     let mut programs = vec![
@@ -630,23 +631,21 @@ fn apply_edits(text: &str, edits: &[(Span, String)]) -> String {
 }
 
 fn printed_by_clingo(program: &str) -> String {
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-    let path = std::env::temp_dir().join(format!(
-        "themelios-hint-{}-{}.lp",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    ));
-    fs::write(&path, program).expect("the temporary program writes");
-    let output = Command::new("clingo")
-        .arg("--text")
-        .arg(&path)
-        .output()
-        .expect("clingo runs: run this harness through `pixi run differential`");
-    let _ = fs::remove_file(&path);
+    let output = run_authority(program, &corpus_dir());
     assert!(
         output.status.success(),
-        "clingo --text failed:\n{}",
+        "the authority helper failed:\n{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    String::from_utf8(output.stdout).expect("clingo prints utf-8")
+    let reading: Value = serde_json::from_slice(&output.stdout).expect("the helper emits JSON");
+    let mut printed = String::new();
+    if let Some(statements) = reading["statements"].as_array() {
+        for statement in statements {
+            if let Some(text) = statement["text"].as_str() {
+                printed.push_str(text);
+                printed.push('\n');
+            }
+        }
+    }
+    printed
 }
