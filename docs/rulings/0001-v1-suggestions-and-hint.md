@@ -323,10 +323,6 @@ the design of record changes with the code ([CONTRIBUTING](../../CONTRIBUTING.md
    type of `themelios-syntax`. The recommendation is to rename. If it is declined, both names stand, the
    one-word-for-two-things defect that CONTRIBUTING names is accepted knowingly, and the ruling is amended to
    say so; the severity keeps the editor protocol's own word.
-2. **Name the first `Hint`-severity producer.** No existing diagnostic is hint-grade, and re-grading a shipped
-   identity changes a stable table, which base §6.1 calls a visible breaking change. The producer is a new
-   diagnostic for accepted input where nothing is wrong and the tool can still say something useful. Zetesis
-   Architect proposes it, with its golden, before the implementation pull request is opened; until it is named
-   the `Hint` variant does not land, by the producer rule above.
+2. *Resolved 2026-12-04:* the first Hint-severity identity is `syntax::non-canonical-spelling` (owner `themelios-syntax`; payload `Synonym`; v1 trigger `==` in an error-free statement; one `MachineApplicable` suggestion to `=`). Severity filtering for consumers goes through `Parse::errors()`.
 3. **The exact human-view layout of a suggestion** is settled by its goldens in the implementation pull
    request and is reviewed there; this ruling fixes the content, not the columns.
