@@ -257,9 +257,15 @@ fn every_refusal_carries_the_std_error_posture() {
     fn message<E: std::error::Error>(error: &E) -> String {
         error.to_string()
     }
-    assert!(!message(&Name::new("X").unwrap_err()).is_empty());
-    assert!(!message(&VarName::new("p").unwrap_err()).is_empty());
-    assert!(!message(&floor(f64::NAN).unwrap_err()).is_empty());
-    assert!(!message(&i8::from_symbol(&Symbol::Number(1000)).unwrap_err()).is_empty());
-    assert!(!message(&evaluate(&Term::Variable(Variable::Anonymous)).unwrap_err()).is_empty());
+    assert_ne!(message(&Name::new("X").unwrap_err()), "");
+    assert_ne!(message(&VarName::new("p").unwrap_err()), "");
+    assert_ne!(message(&floor(f64::NAN).unwrap_err()), "");
+    assert_ne!(
+        message(&i8::from_symbol(&Symbol::Number(1000)).unwrap_err()),
+        ""
+    );
+    assert_ne!(
+        message(&evaluate(&Term::Variable(Variable::Anonymous)).unwrap_err()),
+        ""
+    );
 }

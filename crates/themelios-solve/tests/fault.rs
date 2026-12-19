@@ -180,7 +180,7 @@ fn an_engine_fault_refuses_nothing() {
 #[test]
 fn an_engine_fault_lowers_to_no_diagnostic() {
     // An engine fault has no source span, and none is invented for it.
-    assert!(Fault::engine(ENGINE_MESSAGE).diagnostics().is_empty());
+    assert_eq!(Fault::engine(ENGINE_MESSAGE).diagnostics(), []);
 }
 
 #[test]
@@ -252,7 +252,7 @@ fn a_request_fault_names_its_presupposition() {
 #[test]
 fn a_request_fault_lowers_to_no_diagnostic() {
     let fault = Fault::request(REQUEST_MESSAGE, Presupposition::NotLive);
-    assert!(fault.diagnostics().is_empty());
+    assert_eq!(fault.diagnostics(), []);
 }
 
 #[test]
@@ -326,8 +326,8 @@ fn a_statement_parsed_once_lowers_with_no_attachments() {
     // The lowering states the fault; it fabricates no narrative around it.
     let diagnostics = Fault::program(PROGRAM_MESSAGE, &parsed_statement()).diagnostics();
     assert!(diagnostics[0].secondary().is_empty());
-    assert!(diagnostics[0].notes().is_empty());
-    assert!(diagnostics[0].helps().is_empty());
+    assert_eq!(diagnostics[0].notes(), [] as [String; 0]);
+    assert_eq!(diagnostics[0].helps(), [] as [String; 0]);
 }
 
 #[test]
@@ -377,10 +377,9 @@ fn a_statement_transformed_from_a_parsed_one_lowers_at_its_parsed_origin() {
 #[test]
 fn a_rust_built_statement_s_fault_lowers_to_no_diagnostic() {
     let statement = WithProvenance::constructed(built_statement());
-    assert!(
-        Fault::program(PROGRAM_MESSAGE, &statement)
-            .diagnostics()
-            .is_empty()
+    assert_eq!(
+        Fault::program(PROGRAM_MESSAGE, &statement).diagnostics(),
+        []
     );
 }
 
@@ -533,7 +532,7 @@ fn a_fault_without_a_cause_has_no_error_source() {
 #[test]
 fn an_empty_message_is_replaced() {
     // The adapter builds faults from engine strings it does not control.
-    assert!(!Fault::engine("").to_string().is_empty());
+    assert_ne!(Fault::engine("").to_string(), "");
 }
 
 #[test]
@@ -550,7 +549,7 @@ fn every_door_replaces_an_empty_message() {
 #[test]
 fn a_program_fault_raised_without_a_message_still_lowers() {
     let diagnostics = Fault::program("", &parsed_statement()).diagnostics();
-    assert!(!diagnostics[0].message().is_empty());
+    assert_ne!(diagnostics[0].message(), "");
 }
 
 // --- a fault is plain data ---

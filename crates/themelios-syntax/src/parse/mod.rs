@@ -621,7 +621,7 @@ mod tests {
         assert_eq!(parse.syntax().kind(), SyntaxKind::PROGRAM);
         assert!(!parse.has_errors());
         assert!(!parse.is_incomplete());
-        assert!(parse.diagnostics().is_empty());
+        assert_eq!(parse.diagnostics(), []);
         assert_eq!(parse.entry(), EntryPoint::Program);
         assert_eq!(parse.dialect(), Dialect::Clingo);
         assert_eq!(parse.source(), SourceId::new(7));

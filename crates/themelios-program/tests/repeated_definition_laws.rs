@@ -76,12 +76,15 @@ fn a_definition_repeated_in_a_part_reopened_twice_in_a_row_is_a_repeated_definit
 
 #[test]
 fn a_definition_repeated_in_another_part_is_not_diagnosed() {
-    assert!(repeats(&raised("#const n = 1. #program p. #const n = 1.")).is_empty());
+    assert_eq!(
+        repeats(&raised("#const n = 1. #program p. #const n = 1.")),
+        []
+    );
 }
 
 #[test]
 fn a_name_defined_twice_with_other_content_is_not_diagnosed() {
-    assert!(repeats(&raised("#const n = 1. #const n = 2.")).is_empty());
+    assert_eq!(repeats(&raised("#const n = 1. #const n = 2.")), []);
 }
 
 #[test]
@@ -91,7 +94,7 @@ fn a_canonically_equal_constant_is_a_repeated_definition() {
 
 #[test]
 fn a_repeated_rule_is_no_repeated_definition() {
-    assert!(raised("a. a.").diagnostics().is_empty());
+    assert_eq!(raised("a. a.").diagnostics(), []);
 }
 
 #[test]
@@ -183,7 +186,7 @@ fn every_script_after_the_first_names_the_first() {
 #[test]
 fn one_script_raises_without_a_diagnostic() {
     let text = "#script (python) pass #end. p :- q.";
-    assert!(raised(text).diagnostics().is_empty());
+    assert_eq!(raised(text).diagnostics(), []);
 }
 
 #[test]

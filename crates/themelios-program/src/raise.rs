@@ -2697,7 +2697,7 @@ mod tests {
         // `$$$` is lexical garbage the parser carries in error nodes with a diagnostic.
         let raised = raise_source(&admitted("$$$ p."), Dialect::Clingo);
         assert!(raised.has_errors());
-        assert!(!raised.syntax_diagnostics().is_empty());
+        assert_ne!(raised.syntax_diagnostics(), []);
     }
 
     #[test]
@@ -2706,8 +2706,8 @@ mod tests {
         // objects (§3.1) — the parse is clean, the lowering is not.
         let raised = raise_source(&admitted("p(99999999999999999999)."), Dialect::Clingo);
         assert!(raised.has_errors());
-        assert!(raised.syntax_diagnostics().is_empty());
-        assert!(!raised.lowering_diagnostics().is_empty());
+        assert_eq!(raised.syntax_diagnostics(), []);
+        assert_ne!(raised.lowering_diagnostics(), []);
     }
 
     #[test]
@@ -2718,8 +2718,8 @@ mod tests {
             &admitted("p(99999999999999999999). $$$ q."),
             Dialect::Clingo,
         );
-        assert!(!raised.syntax_diagnostics().is_empty());
-        assert!(!raised.lowering_diagnostics().is_empty());
+        assert_ne!(raised.syntax_diagnostics(), []);
+        assert_ne!(raised.lowering_diagnostics(), []);
         // The merge is every syntax diagnostic, then every lowering one, each in base's
         // common form — so the count is the sum and the order is the pipeline's stages.
         let syntax = raised

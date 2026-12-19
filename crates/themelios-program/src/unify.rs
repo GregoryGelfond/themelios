@@ -1361,10 +1361,9 @@ impl Nodes {
     /// class by that name rather than inlining it, keeping the result triangular; a class with
     /// no variable member is inlined structurally where a binding reaches it.
     fn read_out(&mut self) -> Substitution {
-        let count = self.cell.len();
         let mut variables: Vec<(usize, Variable)> = Vec::new();
-        for id in 0..count {
-            if let Cell::Variable(variable) = &self.cell[id] {
+        for (id, cell) in self.cell.iter().enumerate() {
+            if let Cell::Variable(variable) = cell {
                 variables.push((id, variable.clone()));
             }
         }

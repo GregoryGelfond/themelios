@@ -1091,7 +1091,7 @@ mod tests {
             term("1..3 ^ 2 ? 4 & 5"),
             "(BINARY_TERM (CONSTANT_TERM 1) .. (BINARY_TERM (CONSTANT_TERM 3) ^ (BINARY_TERM (CONSTANT_TERM 2) ? (BINARY_TERM (CONSTANT_TERM 4) & (CONSTANT_TERM 5)))))"
         );
-        assert!(diagnostics("1 + 2 * 3 + 4").is_empty());
+        assert_eq!(diagnostics("1 + 2 * 3 + 4"), []);
     }
 
     #[test]
@@ -1149,8 +1149,8 @@ mod tests {
             term("f(g(1),X)"),
             "(FUNCTION_TERM f (ARGUMENTS ( (TUPLE (FUNCTION_TERM g (ARGUMENTS ( (TUPLE (CONSTANT_TERM 1)) ))) , (VARIABLE_TERM X)) )))"
         );
-        assert!(diagnostics("(a,b;c,d)").is_empty());
-        assert!(diagnostics("f(a;)").is_empty());
+        assert_eq!(diagnostics("(a,b;c,d)"), []);
+        assert_eq!(diagnostics("f(a;)"), []);
     }
 
     #[test]
@@ -1425,17 +1425,17 @@ mod tests {
             .map(|_| "1")
             .collect::<Vec<_>>()
             .join("+");
-        assert!(diagnostics(&long).is_empty());
+        assert_eq!(diagnostics(&long), []);
         let unary = format!(
             "{}1",
             "-".repeat(NestingLimit::DEFAULT.frames() as usize * 4)
         );
-        assert!(diagnostics(&unary).is_empty());
+        assert_eq!(diagnostics(&unary), []);
         let power = (0..(NestingLimit::DEFAULT.frames() as usize * 4))
             .map(|_| "2")
             .collect::<Vec<_>>()
             .join("**");
-        assert!(diagnostics(&power).is_empty());
+        assert_eq!(diagnostics(&power), []);
     }
 
     #[test]
@@ -1481,7 +1481,7 @@ mod tests {
                     .text(),
                 t
             );
-            assert!(!diagnostics(t).is_empty());
+            assert_ne!(diagnostics(t), []);
         }
     }
 }

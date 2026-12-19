@@ -254,7 +254,7 @@ fn every_walk_over_a_deep_symbol_survives_the_stated_stack() {
         assert!(fold_is_equal);
         let rendered = render(&fact_of(Term::Symbolic(deep.clone())), Dialect::Clingo)
             .expect("a ground symbol renders"); // render (render_symbol, §10)
-        assert!(!rendered.is_empty());
+        assert_ne!(rendered, "");
         drop(deep); // Drop — the whole tree, iteratively
         drop(same);
         drop(rebuilt);
@@ -304,7 +304,7 @@ fn every_walk_over_a_deep_term_survives_the_stated_stack() {
         // §10), not the collapsed symbol.
         let rendered =
             render(&fact_of(open.clone()), Dialect::Clingo).expect("an open term renders");
-        assert!(!rendered.is_empty());
+        assert_ne!(rendered, "");
         drop(ground); // Drop
         drop(open);
     });
@@ -333,7 +333,7 @@ fn every_walk_over_a_deep_theory_term_survives_the_stated_stack() {
         assert!(fold_is_equal);
         let rendered =
             render(&theory_fact_of(deep.clone()), Dialect::Clingo).expect("a theory term renders"); // render (render_theory_term, §10)
-        assert!(!rendered.is_empty());
+        assert_ne!(rendered, "");
         drop(deep); // Drop
         drop(same);
         drop(rebuilt);

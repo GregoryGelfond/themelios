@@ -198,7 +198,7 @@ fn a_string_reads_its_value_under_the_parses_dialect() {
 #[test]
 fn the_term_value_path_evaluates_a_ground_arithmetic_term() {
     let (term, errors) = raise_value("1 + 2");
-    assert!(errors.is_empty());
+    assert_eq!(errors, []);
     assert_eq!(term.unwrap().evaluate(), Ok(Symbol::Number(3)));
 }
 

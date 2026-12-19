@@ -2385,7 +2385,7 @@ mod tests {
             solved.determination(),
             Determination::Inconsistent(_)
         ));
-        assert!(solved.all_models().unwrap().is_empty());
+        assert_eq!(solved.all_models().unwrap(), []);
     }
 
     #[test]

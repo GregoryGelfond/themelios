@@ -1174,12 +1174,12 @@ mod tests {
     #[test]
     fn leading_documentation_belongs_to_the_statement() {
         assert_eq!(shape("%! doc\np."), "(RULE %! doc (LITERAL (ATOM p)) .)");
-        assert!(kinds("%! doc\np.").is_empty());
+        assert_eq!(kinds("%! doc\np."), []);
         assert_eq!(
             shape("%! a\n\n%! b\np."),
             "(RULE %! a %! b (LITERAL (ATOM p)) .)"
         );
-        assert!(kinds("%! a\n\n%! b\np.").is_empty());
+        assert_eq!(kinds("%! a\n\n%! b\np."), []);
     }
 
     #[test]
@@ -1214,13 +1214,13 @@ mod tests {
             shape,
             "(PROGRAM (QUERY (ATOM p (ARGUMENTS ( (TUPLE (CONSTANT_TERM 1)) ))) ?))"
         );
-        assert!(kinds.is_empty());
+        assert_eq!(kinds, []);
         let (shape, kinds) = query("%! q\np(1)?", Dialect::AspCore2);
         assert_eq!(
             shape,
             "(PROGRAM (QUERY %! q (ATOM p (ARGUMENTS ( (TUPLE (CONSTANT_TERM 1)) ))) ?))"
         );
-        assert!(kinds.is_empty());
+        assert_eq!(kinds, []);
         let (_, kinds) = query("p(1)?", Dialect::Clingo);
         assert!(kinds.iter().any(|kind| matches!(
             kind,
@@ -1234,9 +1234,9 @@ mod tests {
                 !query("p ? q.", dialect).1.is_empty(),
                 "the same error under both dialects"
             );
-            assert!(query("p ? q = X.", dialect).1.is_empty());
-            assert!(query("p(1)?2 > 3.", dialect).1.is_empty());
-            assert!(query("x(1?2).", dialect).1.is_empty());
+            assert_eq!(query("p ? q = X.", dialect).1, []);
+            assert_eq!(query("p(1)?2 > 3.", dialect).1, []);
+            assert_eq!(query("x(1?2).", dialect).1, []);
         }
         assert_eq!(
             query("p ? q = X.", Dialect::AspCore2).0,

@@ -156,7 +156,7 @@ fn walks<T: AstNode<Language = Asp>>(one: &Parse<T>, two: &Parse<T>) -> usize {
     // `Debug` (`{:#?}`) is iterative but quadratic in depth — a
     // small-input tool, not a walk to run over the deepest tree (§14).
     let rendered = root.to_string();
-    assert!(!rendered.is_empty());
+    assert_ne!(rendered, "");
     // `token_at_offset` descends to the token at a deep offset — another
     // of rowan's depth-recursions (§14).
     let mid = TextSize::new(u32::from(root.text_range().end()) / 2);
@@ -382,7 +382,7 @@ fn walks_over_built(frames: usize) {
     // overflow point predicts the proof's headroom: Display (§5.4 law 1,
     // §14), `token_at_offset`, structural equality, and drop.
     let rendered = one.to_string();
-    assert!(!rendered.is_empty());
+    assert_ne!(rendered, "");
     let mid = TextSize::new(u32::from(one.text_range().end()) / 2);
     let _ = one.token_at_offset(mid);
     assert!(one.green() == two.green(), "structural equality recurses");

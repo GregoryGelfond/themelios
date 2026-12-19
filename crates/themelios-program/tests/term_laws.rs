@@ -917,7 +917,7 @@ fn the_point_accessors_read_each_applied_form() {
         .is_ground()
     );
     assert_eq!(x().name(), None);
-    assert!(x().arguments().is_empty());
+    assert_eq!(x().arguments(), []);
     assert_eq!(x().arity(), 0);
 }
 

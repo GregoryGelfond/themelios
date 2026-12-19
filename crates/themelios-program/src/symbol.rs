@@ -1248,7 +1248,7 @@ mod tests {
         let error = FromSymbolError::mismatch("an integer", found.clone());
         assert_eq!(error.expected, "an integer");
         assert_eq!(error.found, found);
-        assert!(error.path.is_empty());
+        assert_eq!(error.path, []);
     }
 
     #[test]
@@ -1257,7 +1257,7 @@ mod tests {
         let text = Symbol::string("x");
         let error = i32::from_symbol(&text).expect_err("a string is not a number");
         assert_eq!(error.found, text);
-        assert!(error.path.is_empty());
+        assert_eq!(error.path, []);
     }
 
     #[test]
@@ -1291,7 +1291,7 @@ mod tests {
         let number = Symbol::number(7);
         let error = Name::from_symbol(&number).expect_err("a number is not a constant");
         assert_eq!(error.found, number);
-        assert!(error.path.is_empty());
+        assert_eq!(error.path, []);
 
         // A function with arguments is not a bare constant.
         let applied = Symbol::function(name("f"), [Symbol::number(1)], Sign::Positive);

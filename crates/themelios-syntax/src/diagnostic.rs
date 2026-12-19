@@ -931,7 +931,7 @@ mod tests {
                 },
             );
             let lowered = error.to_diagnostic();
-            assert!(!lowered.message().is_empty());
+            assert_ne!(lowered.message(), "");
             assert!(human(&lowered, &catalog).starts_with(&format!("{}[", lowered.severity())));
         }
     }

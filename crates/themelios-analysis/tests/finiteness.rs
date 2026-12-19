@@ -123,7 +123,7 @@ fn a_negated_body_former_does_not_deepen() {
 
 #[test]
 fn every_truly_unbounded_template_is_unknown() {
-    assert!(!common::SOUNDNESS.is_empty());
+    assert_ne!(common::SOUNDNESS, []);
     for (label, program) in common::SOUNDNESS {
         assert!(
             unknown(program),
@@ -134,7 +134,7 @@ fn every_truly_unbounded_template_is_unknown() {
 
 #[test]
 fn every_provably_bounded_template_is_holds() {
-    assert!(!common::PRECISION.is_empty());
+    assert_ne!(common::PRECISION, []);
     for (label, program) in common::PRECISION {
         assert!(
             holds(program),
@@ -145,7 +145,7 @@ fn every_provably_bounded_template_is_holds() {
 
 #[test]
 fn every_conservatively_refused_template_is_unknown_by_design() {
-    assert!(!common::DOCUMENTED_CONSERVATISM.is_empty());
+    assert_ne!(common::DOCUMENTED_CONSERVATISM, []);
     for (label, program) in common::DOCUMENTED_CONSERVATISM {
         assert!(
             unknown(program),

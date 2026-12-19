@@ -211,7 +211,7 @@ fn checked_parse(fixture: &Fixture) -> Parse<ast::Program> {
     assert!(direct.diagnostics().is_empty(), "fixture raises cleanly");
     assert_eq!(direct.program().statements().count(), fixture.merged);
     let occurrences = raise_occurrences(&parsed);
-    assert!(occurrences.diagnostics().is_empty());
+    assert_eq!(occurrences.diagnostics(), []);
     assert_eq!(occurrences.occurrences().len(), fixture.statements);
     let collected = occurrences.into_raised();
     assert_eq!(collected.program(), direct.program());

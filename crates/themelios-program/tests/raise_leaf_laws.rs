@@ -72,9 +72,9 @@ fn refused_leaves(spelling: &str, kind: SyntaxKind, expected: LowerErrorKind) {
             spelling,
             kind,
         };
-        assert!(check_token_source_laws(&foreign).is_empty());
+        assert_eq!(check_token_source_laws(&foreign), []);
         let parsed = parse_term(&foreign, NestingLimit::DEFAULT);
-        assert!(parsed.diagnostics().is_empty());
+        assert_eq!(parsed.diagnostics(), []);
         let (term, errors) = raise_term(&parsed);
         assert_eq!(term, Some(wanted));
         let offsets: Vec<_> = text
@@ -118,9 +118,9 @@ fn deep_parent_assembly_keeps_sibling_leaves() {
     let source = Source::new(SourceId::new(38), text).unwrap();
     let lexer = Lexer::new(&source, Dialect::Clingo);
     let parsed = parse_term(&lexer, NestingLimit::DEFAULT);
-    assert!(parsed.diagnostics().is_empty());
+    assert_eq!(parsed.diagnostics(), []);
     let (actual, errors) = raise_term(&parsed);
-    assert!(errors.is_empty());
+    assert_eq!(errors, []);
     let mut expected = Term::Variable(Variable::Named(VarName::new("X").unwrap()));
     for _ in 0..depth {
         expected = Term::Function {
