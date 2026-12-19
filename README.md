@@ -1,7 +1,7 @@
 # themelios
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
-![Rust 1.97+](https://img.shields.io/badge/rust-1.97%2B-orange?style=flat-square)
+![Rust 1.100+](https://img.shields.io/badge/rust-1.100%2B-orange?style=flat-square)
 [![Coverage 96%](https://img.shields.io/badge/coverage-96%25-brightgreen?style=flat-square)](CONTRIBUTING.md#verification-and-review)
 [![checks](https://img.shields.io/github/actions/workflow/status/GregoryGelfond/themelios/checks.yml?branch=main&style=flat-square&label=checks)](https://github.com/GregoryGelfond/themelios/actions/workflows/checks.yml)
 [![Documentation](https://img.shields.io/badge/docs-design%20of%20record-blue?style=flat-square)](#documentation)
@@ -163,7 +163,7 @@ themelios-analysis = { git = "https://github.com/GregoryGelfond/themelios.git", 
 ```
 
 The build fetches the repository over HTTPS, and no credentials are needed.
-themelios builds on Rust 1.97 or newer.
+themelios builds on Rust 1.100 or newer.
 
 ## The crates
 

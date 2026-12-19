@@ -113,9 +113,8 @@ fn authority_parse(program: &str, cwd: &Path) -> Parsed {
     let reading = authority("parse", program, cwd);
     let accepted = reading["accepted"].as_bool().unwrap_or(false);
     let include_failed = reading["include_failed"].as_bool().unwrap_or(false);
-    let mut statements: Vec<(String, String)> = reading["statements"]
-        .as_array()
-        .map(|array| {
+    let mut statements: Vec<(String, String)> =
+        reading["statements"].as_array().map_or_default(|array| {
             array
                 .iter()
                 .map(|s| {
@@ -126,8 +125,7 @@ fn authority_parse(program: &str, cwd: &Path) -> Parsed {
                 })
                 .filter(|(kind, _)| kind != "Comment")
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     if statements
         .first()
         .is_some_and(|(kind, text)| kind == "Program" && text == "#program base.")

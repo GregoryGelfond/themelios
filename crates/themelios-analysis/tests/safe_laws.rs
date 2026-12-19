@@ -75,8 +75,7 @@ fn statement_unbound(statement: Statement) -> BTreeSet<Variable> {
     safety
         .unsafe_statements()
         .next()
-        .map(|s| s.unbound().cloned().collect())
-        .unwrap_or_default()
+        .map_or_default(|s| s.unbound().cloned().collect())
 }
 
 // ---- the naive safety reference (the oracle, §5/§10) ----

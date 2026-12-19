@@ -715,8 +715,7 @@ proptest! {
             .safety()
             .unsafe_statements()
             .next()
-            .map(|unsafe_statement| unsafe_statement.unbound().cloned().collect())
-            .unwrap_or_default();
+            .map_or_default(|unsafe_statement| unsafe_statement.unbound().cloned().collect());
         prop_assert_eq!(flagged, naive_unbound(&rule));
     }
 }

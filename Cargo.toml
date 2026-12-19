@@ -4,7 +4,7 @@ members = ["crates/*", "crates/themelios-syntax/fuzz", "crates/themelios-macros/
 
 [workspace.package]
 edition = "2024"
-rust-version = "1.97"
+rust-version = "1.100"
 license = "MIT"
 
 # Denied workspace-wide: unused code is either a defect or a claim the

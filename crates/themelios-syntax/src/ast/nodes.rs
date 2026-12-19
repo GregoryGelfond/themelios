@@ -292,8 +292,7 @@ impl WeakConstraint {
     /// The optional term tuple after the weight and priority, in order.
     pub fn tuple(&self) -> impl Iterator<Item = Term> {
         self.annotation()
-            .map(|a| weighted(a.syntax()).tuple)
-            .unwrap_or_default()
+            .map_or_default(|a| weighted(a.syntax()).tuple)
             .into_iter()
     }
 }

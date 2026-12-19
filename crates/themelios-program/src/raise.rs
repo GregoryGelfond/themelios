@@ -1213,15 +1213,12 @@ impl RaisedSource {
 /// the name absent — the directive cannot open a part without one.
 fn part_key(directive: &ast::ProgramStatement) -> Option<PartKey> {
     let name = Name::new(directive.name()?.text()).ok()?;
-    let formals = directive
-        .parameters()
-        .map(|parameters| {
-            parameters
-                .names()
-                .filter_map(|ident| Name::new(ident.text()).ok())
-                .collect::<Vec<_>>()
-        })
-        .unwrap_or_default();
+    let formals = directive.parameters().map_or_default(|parameters| {
+        parameters
+            .names()
+            .filter_map(|ident| Name::new(ident.text()).ok())
+            .collect::<Vec<_>>()
+    });
     Some(PartKey { name, formals })
 }
 
@@ -2047,10 +2044,7 @@ fn raise_script(
     else {
         return incomplete(script.syntax(), parse, errors);
     };
-    let body = script
-        .body()
-        .map(|body| body.value().to_owned())
-        .unwrap_or_default();
+    let body = script.body().map_or_default(|body| body.value().to_owned());
     Some(Statement::Script(Script::new(language, body)))
 }
 

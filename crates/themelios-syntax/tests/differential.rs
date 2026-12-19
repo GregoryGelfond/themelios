@@ -90,7 +90,7 @@ fn authority(program: &str, cwd: &Path) -> Reading {
         include_failed: reading["include_failed"].as_bool().unwrap_or(false),
         statements: reading["statements"]
             .as_array()
-            .map(|statements| {
+            .map_or_default(|statements| {
                 statements
                     .iter()
                     .map(|s| {
@@ -100,8 +100,7 @@ fn authority(program: &str, cwd: &Path) -> Reading {
                         )
                     })
                     .collect()
-            })
-            .unwrap_or_default(),
+            }),
     }
 }
 

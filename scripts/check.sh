@@ -1,8 +1,8 @@
 #!/bin/sh
 # themelios's single check entry point. Each mode is one part of the standing
 # gate every change is held to; `full` runs them all. Run from anywhere in the
-# repository. Requires Rust 1.97 or newer with clippy and rustfmt (CI pins
-# 1.97.1); `coverage` needs cargo-llvm-cov, and `differential` needs pixi,
+# repository. Requires Rust 1.100 or newer with clippy and rustfmt (CI pins
+# 1.100.1); `coverage` needs cargo-llvm-cov, and `differential` needs pixi,
 # which supplies clingo 5.8.2 and the tree-sitter CLI (pixi.toml).
 #
 # The hosted workflow, .github/workflows/checks.yml, runs these same checks when

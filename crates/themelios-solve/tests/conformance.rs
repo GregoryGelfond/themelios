@@ -1414,8 +1414,7 @@ fn display_of(set: AnswerSet, terms: &[Symbol], show: &ShowRule) -> AnswerSet {
         .models()
         .next()
         .and_then(Result::ok)
-        .map(|model| model.shown().symbols().clone())
-        .unwrap_or_default()
+        .map_or_default(|model| model.shown().symbols().clone())
 }
 
 /// Whether `set` holds every assumption of `scenario` as fixed.
@@ -1884,8 +1883,7 @@ impl Backend for Stub {
         // Answering over no model anyway, the flawed door answers the empty set.
         Ok(NativeAnswer::Closed(
             Consequences::fold(answered, &sets)
-                .map(|consequences| consequences.as_set().clone())
-                .unwrap_or_default(),
+                .map_or_default(|consequences| consequences.as_set().clone()),
         ))
     }
 }
